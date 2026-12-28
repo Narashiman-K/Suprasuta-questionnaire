@@ -1,0 +1,13 @@
+// Opens a throw-away copy of a learning folder with this version and compares what is in it before and after. The folder itself is only read.   node scripts/rehearse.ts <learning folder>
+import { spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import os from 'node:os';
+import path from 'node:path';
+const from = path.resolve(process.argv[2], 'data'), t = mkdtempSync(path.join(os.tmpdir(), 'sq-rehearse-')), data = path.join(t, 'learn', 'data'), work = path.join(t, 'work'); mkdirSync(data, { recursive: true });
+for (const x of ['questionnaire.db', 'questionnaire.db-wal', 'master.dpapi']) if (existsSync(path.join(from, x))) copyFileSync(path.join(from, x), path.join(data, x));
+const look = (f: string) => { const d = new DatabaseSync(f), o: Record<string, number> = {}; for (const r of d.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as any[]) o[r.name] = Number(d.prepare(`SELECT count(*) n FROM "${r.name}"`).get()!.n); const v = d.prepare('PRAGMA user_version').get()!.user_version; d.close(); return { v, o }; };
+copyFileSync(path.join(data, 'questionnaire.db'), path.join(t, 'c.db')); if (existsSync(path.join(data, 'questionnaire.db-wal'))) copyFileSync(path.join(data, 'questionnaire.db-wal'), path.join(t, 'c.db-wal')); const a = look(path.join(t, 'c.db'));
+const c = spawn(process.execPath, [path.join(import.meta.dirname, '../server/main.ts')], { env: { ...process.env, SQ_DATA: data, SQ_LIBRARY: path.join(t, 'learn', 'QnA-Built-by-apps'), SQ_WORK: work, SQ_PORT: '4799', SQ_NO_OPEN: '1', SQ_NO_NOTICE: '1' } }); let out = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { out += d; }); for (let i = 0; i < 300 && !out.includes('is running at') && c.exitCode === null; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 1500));
+c.kill(); await new Promise((r) => c.once('exit', r)); if (!out.includes('is running at')) { console.log(out); process.exit(1); } const b = look(path.join(work, 'questionnaire.db')), s = look(path.join(data, 'questionnaire.db')); let same = true; for (const [k, n] of Object.entries(a.o)) { const own = ['logins', 'api_keys', 'jobs', 'usage'].includes(k); if (b.o[k] !== n || (own ? s.o[k] !== 0 : s.o[k] !== n)) { same = false; console.log('differs:', k, n, b.o[k], s.o[k]); } }
+console.log(`database ${a.v} -> ${b.v}; ${Object.values(a.o).reduce((x, y) => x + y, 0)} rows in ${Object.keys(a.o).length} tables; ${same ? 'everything is there' : 'LOOK ABOVE'}`); rmSync(t, { recursive: true, force: true });

@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Act, api, say, sure, fileUrl } from './lib.tsx';
+import { painter, SCENES, type SceneId } from './scenes.ts';
+import { bell, clip, play, sound, type Playing } from './speak.ts';
+
+export type Done = (score: number, detail: any) => void;
+const SENSES: [string, number, string, string][] = [
+  ['See', 5, 'Look around and find five things you can see.', 'Choose small things: a scratch, a shadow, the edge of a page.'], ['Touch', 4, 'Notice four things you can feel.', 'The chair under you, your sleeve, the floor, the air on your hands.'],
+  ['Hear', 3, 'Listen for three sounds.', 'One near, one far away, one you had stopped noticing.'], ['Smell', 2, 'Find two things you can smell.', 'A page, a cup of tea, soap on your hands. A faint smell counts.'], ['Taste', 1, 'Notice one taste.', 'A sip of water counts, and so does "nothing much".'],
+];
+/** 5-4-3-2-1: one pass through the five senses, ending on the task. */
+export function Senses({ done, label = 'Finish' }: { done: Done; label?: string }) {
+  const [k, setK] = useState(0), [n, setN] = useState(0), [next, setNext] = useState(''), skipped = useRef(0), s = SENSES[k], move = () => { setN(0); setK(k + 1); };
+  if (!s) return <section className="card teal stack"><h2>You are here</h2><p>Now give your attention one place to go.</p><label>The very next thing I will do is… (optional{label === 'Finish' ? ', goes on your to-do list' : ''})<input autoFocus maxLength={200} value={next} onChange={(e) => setNext(e.target.value)} placeholder="Read page 4" /></label><div><button className="btn main" onClick={() => done(100, { skipped: skipped.current, next, say: next.trim() ? `Your next step: ${next.trim()}. It is on your list. Begin it now, while your mind is quiet.` : 'Begin your task now, while your mind is quiet.' })}>{label}</button></div></section>;
+  return <section className="card teal stack" style={{ textAlign: 'center' }}><ol className="senses" aria-label="Five senses">{SENSES.map((x, i) => <li key={x[0]} data-at={i === k} data-ok={i < k}><b>{x[1]}</b>{x[0]}</li>)}</ol><p className="prompt" style={{ margin: '0 auto' }}>{s[2]}</p><p className="soft" style={{ margin: '0 auto' }}>{s[3]}</p>
+    <div className="beads" role="img" aria-label={`${n} of ${s[1]} noticed`}>{Array.from({ length: s[1] }, (_, i) => <i key={i} data-ok={i < n} />)}</div>
+    <button className="tap" onClick={() => (n + 1 >= s[1] ? move() : setN(n + 1))}>I noticed one</button><button className="btn link" style={{ textAlign: 'center' }} onClick={() => { skipped.current++; move(); }}>Skip this sense</button></section>;
+}
+
+// ---- spoken guidance: Microsoft's natural voices only
+type Voice = { id: string; name: string; gender: string; locale: string; place: string };
+const HOME = ['en-IN', 'en-GB', 'en-US'], rank = (v: Voice) => { const i = HOME.indexOf(v.locale); return i >= 0 ? i : /^en-/.test(v.locale) ? 5 : /-IN$/.test(v.locale) ? 6 : 9; };
+let known: Promise<Voice[]> | null = null; const list = () => (known ??= api<Voice[]>('/speech/voices').then((l) => l.sort((x, y) => rank(x) - rank(y) || x.place.localeCompare(y.place) || x.name.localeCompare(y.name))).catch((e) => { known = null; throw e; }));
+function useVoice() {
+  const [all, setAll] = useState<Voice[] | null>(null), [down, setDown] = useState(''), [p, setP] = useState<{ guideVoice: string; whisperVoice: string; affirmations: string[] } | null>(null), now = useRef<Playing | null>(null), turn = useRef(0), want = useRef('en-IN-NeerjaNeural');
+  useEffect(() => { void api('/settings').then((x) => { want.current = x.guideVoice; setP({ guideVoice: x.guideVoice, whisperVoice: x.whisperVoice, affirmations: x.affirmations }); }).catch(() => {}); void list().then(setAll).catch((e) => setDown(e.message)); return () => { turn.current++; now.current?.stop(1.5); }; }, []);
+  const hush = useCallback((s = 0.4) => { turn.current++; now.current?.stop(s); now.current = null; }, []);
+  const speak = useCallback((t: string) => { hush(); const mine = turn.current; void clip(t, want.current).then((b) => { if (mine !== turn.current) return; const x = (now.current = play(b, 0.85)); void x.done.then(() => { if (now.current === x) now.current = null; }); }).catch((e) => { if (mine === turn.current) say(e); }); }, [hush]);
+  const put = (x: Partial<NonNullable<typeof p>>) => { setP((o) => o && { ...o, ...x }); if (x.guideVoice) want.current = x.guideVoice; return api('/settings', x, 'PUT').catch(say); };
+  return { all, down, p, put, speak, hush, talking: useCallback(() => !!now.current, []) };
+}
+type Guide = ReturnType<typeof useVoice>;
+const SAMPLE = 'I will guide you gently, like this.';
+function Pick({ v, value, set, english = false, same }: { v: Guide; value: string; set: (id: string) => void; english?: boolean; same?: string }) {
+  const places = new Map<string, Voice[]>(); for (const x of v.all ?? []) if (!english || /^en-/.test(x.locale)) places.set(x.place, [...(places.get(x.place) ?? []), x]);
+  return <select value={value} onChange={(e) => set(e.target.value)}>{same && <option value="">{same}</option>}{!v.all && value && <option value={value}>Loading voices…</option>}{[...places].map(([k, l]) => <optgroup key={k} label={k}>{l.map((x) => <option key={x.id} value={x.id}>{x.name}, {x.gender === 'Male' ? 'man' : 'woman'}</option>)}</optgroup>)}</select>;
+}
+const SENT = 'The words are sent to Microsoft to be spoken, and nothing else. The sound is then kept here, so the same words are sent only once.';
+/** Says what it does, and lets you hear it at once. */
+function Aloud({ v, on, set, why }: { v: Guide; on: boolean; set: (x: boolean) => void; why: string }) {
+  return <div className="stack" style={{ gap: '.5rem' }}><label className="check"><input type="checkbox" checked={on} onChange={(e) => { sound(); set(e.target.checked); e.target.checked ? v.speak(SAMPLE) : v.hush(); }} />Speak the guidance to me</label><p className="faint">{why} {SENT}</p>{on && v.down && <p className="note">{v.down}</p>}
+    {on && v.p && <div className="row"><label>Voice<Pick v={v} english value={v.p.guideVoice} set={(x) => { void v.put({ guideVoice: x }); v.speak(SAMPLE); }} /></label><button className="btn small" onClick={() => { sound(); v.speak(SAMPLE); }}>Hear it</button></div>}</div>;
+}
+/** Runs through timed lines. Used by the gaze, the breathing space and the body scan. */
+function useScript(lines: [number, string][], on: boolean, aloud: boolean, speak: (t: string) => void, end: () => void) {
+  const [t, setT] = useState(0), total = lines.reduce((s, l) => s + l[0], 0), fin = useRef(false); let at = 0, i = 0; while (i < lines.length - 1 && t >= at + lines[i][0]) at += lines[i++][0];
+  useEffect(() => { if (!on) return; const from = Date.now() - t * 1000, x = setInterval(() => setT(Math.min(total, Math.floor((Date.now() - from) / 1000))), 250); return () => clearInterval(x); }, [on]); // eslint-disable-line
+  useEffect(() => { if (on && aloud) speak(lines[i][1]); }, [i, on]); // eslint-disable-line
+  useEffect(() => { if (on && t >= total && !fin.current) { fin.current = true; end(); } }, [t, total, on, end]);
+  return { line: lines[i][1], left: total - t, t };
+}
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
+const PAUSE: [number, string][] = [[12, 'Sit comfortably. Let your shoulders drop.'], [24, 'Check in. What are you thinking just now? Name it, and leave it there.'], [22, 'What are you feeling? A word or two is enough.'], [30, 'Now only the breath. Feel it come in, and feel it go out.'], [30, 'When your mind leaves, that is normal. Bring it back to the next breath.'], [26, 'Let your attention widen to your whole body, sitting here.'], [22, 'Widen again, to the room and its sounds.'], [14, 'Choose what you will do next, and begin.']];
+const SCAN: [number, string][] = [[16, 'Sit or lie where you feel safe and warm. Close your eyes if you like.'], [28, 'Bring your attention to your feet. Notice warmth, pressure or nothing at all.'], [28, 'Move up to your lower legs and knees.'], [28, 'Your thighs and hips, and the weight they carry.'], [28, 'Your belly, rising and falling.'], [28, 'Your back. If something is tight, breathe towards it. You do not have to fix it.'], [28, 'Your hands, then your arms.'], [28, 'Your shoulders and neck. Let them be heavy.'], [28, 'Your jaw, your eyes, your forehead.'], [30, 'Now your whole body at once, breathing.'], [18, 'Move your fingers and toes. Open your eyes when you are ready.']];
+export function Guided({ kind, done }: { kind: 'pause' | 'scan'; done: Done }) {
+  const lines = kind === 'pause' ? PAUSE : SCAN, [on, setOn] = useState(false), [aloud, setAloud] = useState(false), v = useVoice(), end = useCallback(() => done(100, { say: 'Finished. Notice whether anything has changed, without needing it to.' }), [done]), s = useScript(lines, on, aloud, v.speak, end);
+  if (!on) return <section className="card teal stack"><h2>What to do</h2><p>{kind === 'pause' ? 'Three short steps: check in with yourself, come back to the breath, then widen out again.' : 'Move your attention slowly through your body, noticing without judging.'}</p><p className="faint">Do not do this while driving or using machinery. Stop if it makes you uneasy.</p><Aloud v={v} on={aloud} set={setAloud} why="A voice reads each step, so you can close your eyes." /><div><Act className="main" run={async () => { sound(); v.hush(); if (aloud && v.p) await Promise.race([clip(lines[0][1], v.p.guideVoice).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]); setOn(true); }}>Begin</Act></div></section>;
+  return <section className="card teal stack" style={{ textAlign: 'center' }}><p className="faint" role="timer" style={{ margin: '0 auto' }}>{clock(s.left)}</p><p className="prompt" aria-live="polite" style={{ margin: '1.5rem auto', minHeight: '5.5rem' }}>{s.line}</p><button className="btn link" style={{ textAlign: 'center' }} onClick={() => done(100, { early: true, say: 'You stopped early. A short pause is still a pause.' })}>Finish early</button></section>;
+}
+
+// ---- the gaze
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches, HUES = ['#f0954a', '#e6b450', '#9c8cf0', '#f0954a', '#5fc7c3', '#e6b450', '#9c8cf0'], EDGE = [54, 92, 128, 168, 206, 250, 300, 360], COUNT = [16, 24, 20, 36, 28, 48, 40];
+type Ring = { line: Path2D; fill: Path2D; hue: string; alpha: number; speed: number };
+/** The app's own pattern as shapes, not pixels, so it is sharp on any screen. The seven rings of the small picture carry on outwards for as far as the screen reaches. */
+function rings(reach: number): Ring[] {
+  const edge = [...EDGE], out: Ring[] = []; while (edge.at(-1)! < reach) edge.push(edge.at(-1)! + 62 + (edge.length % 3) * 9);
+  for (let i = 0; i < edge.length - 1; i++) {
+    const inner = edge[i], outer = edge[i + 1], mid = (inner + outer) / 2, w = outer - inner, n = COUNT[i] ?? Math.round((Math.PI * 2 * mid) / (w * [0.75, 1, 0.8, 1][i % 4]) / 4) * 4, line = new Path2D(), fill = new Path2D(), q = w * 0.27;
+    for (const r of [inner + 3, outer - 3]) { line.moveTo(r, 0); line.arc(0, 0, r, 0, Math.PI * 2); }
+    for (let k = 0; k < n; k++) { const m = new DOMMatrix().rotateSelf((k / n) * 360).translateSelf(0, -mid), a = new Path2D(), f = new Path2D();
+      if (i % 4 === 0) { a.moveTo(0, -q); a.quadraticCurveTo(q, 0, 0, q); a.quadraticCurveTo(-q, 0, 0, -q); f.arc(0, 0, 2, 0, 7); }
+      else if (i % 4 === 1) { f.moveTo(-q * 0.8, q); f.lineTo(0, -q); f.lineTo(q * 0.8, q); f.closePath(); }
+      else if (i % 4 === 2) for (const t of [-0.7, 0, 0.7]) { const e = new Path2D(); e.ellipse(0, -q * 0.5, q * 0.28, q * 0.75, 0, 0, 7); a.addPath(e, new DOMMatrix().rotateSelf((t * 180) / Math.PI)); }
+      else { a.moveTo(0, -q); a.lineTo(q * 0.6, 0); a.lineTo(0, q); a.lineTo(-q * 0.6, 0); a.closePath(); f.arc(0, 0, q * 0.2, 0, 7); }
+      line.addPath(a, m); fill.addPath(f, m); }
+    out.push({ line, fill, hue: HUES[i % 7], alpha: Math.max(0.34, 0.95 - i * 0.09), speed: (i % 2 ? -1 : 1) * Math.max(0.018, 0.075 - i * 0.006) });
+  }
+  return out;
+}
+/** Draws one moment of the pattern on a canvas of any size. */
+function patternPainter(cv: HTMLCanvasElement, full: boolean) {
+  const g = cv.getContext('2d')!; let all: Ring[] = [], unit = 1, w = 0, h = 0;
+  return { stop() {}, draw(t: number, breath: number) {
+    if (cv.width !== w || cv.height !== h) { w = cv.width; h = cv.height; unit = Math.min(w, h) / 720; all = rings(full ? Math.hypot(w, h) / 2 / unit / 0.95 : 360); }
+    const z = unit * (0.95 + breath * 0.05); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#050507'; g.fillRect(0, 0, w, h); g.lineWidth = 1.6;
+    for (const r of all) { g.setTransform(z, 0, 0, z, w / 2, h / 2); g.rotate(r.speed * t); g.globalAlpha = r.alpha * (0.82 + breath * 0.18); g.strokeStyle = g.fillStyle = r.hue; g.stroke(r.line); g.fill(r.fill); }
+    g.setTransform(z, 0, 0, z, w / 2, h / 2); g.globalAlpha = 0.82 + breath * 0.18; g.fillStyle = '#f0954a'; g.font = '600 62px "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ॐ', 0, 6);
+  } };
+}
+const NAME = Object.fromEntries(SCENES) as Record<SceneId, string>;
+/** A picture that turns slowly around a centre that never moves. `full` fills the whole screen, at the screen's own resolution. */
+function Picture({ id, moving, full = false }: { id: SceneId; moving: boolean; full?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current!, p = painter(cv, id) ?? (id === 'pattern' ? patternPainter(cv, full) : null); if (!p) { say('This computer cannot draw that picture. Please choose the Suprasuta pattern.'); return; }
+    let raf = 0, last = 0, t = 0, dead = false, share = 1, slow = 0, seen = 0;
+    const size = () => { const b = cv.getBoundingClientRect(), d = (devicePixelRatio || 1) * share; cv.width = Math.max(2, Math.round(b.width * d)); cv.height = Math.max(2, Math.round(b.height * d)); };
+    const paint = (now: number) => {
+      if (dead) return; if (moving && !document.hidden) raf = requestAnimationFrame(paint); if (moving && !full && now - last < 32) return; const dt = last ? now - last : 0; last = now; if (moving) t += Math.min(100, dt) / 1000;
+      if (full && moving && dt && ++seen > 10) { slow = slow * 0.95 + dt * 0.05; if (seen > 70 && slow > 45 && share > 0.5) { share -= 0.17; seen = 0; slow = 0; size(); } } // smooth matters more than sharp, so an older computer draws slightly fewer points
+      p.draw(t, moving ? (1 - Math.cos((t / 10) * Math.PI * 2)) / 2 : 0.5); // ten seconds for one breath, in and out
+    };
+    const go = () => { cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(paint); }, see = new ResizeObserver(() => { size(); go(); }); see.observe(cv); document.addEventListener('visibilitychange', go);
+    return () => { dead = true; see.disconnect(); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', go); p.stop(); };
+  }, [id, moving, full]);
+  return <canvas ref={ref} className={full ? 'gazefull' : 'gaze'} role="img" aria-label={`${NAME[id]}, turning slowly around a still centre`} />;
+}
+/** One still of a picture, at any size. */
+function shot(id: SceneId, w: number, h: number, type: string): Promise<Blob | null> { const c = document.createElement('canvas'); c.width = w; c.height = h; const p = painter(c, id, true) ?? (id === 'pattern' ? patternPainter(c, true) : null); if (!p) return Promise.resolve(null); p.draw(0, 0.5); return new Promise((ok) => c.toBlob((b) => { p.stop(); ok(b); }, type, 0.85)); }
+const small = new Map<SceneId, string>();
+function Chooser({ at, set }: { at: SceneId; set: (x: SceneId) => void }) {
+  const [, again] = useState(0); useEffect(() => { let on = true; void (async () => { for (const [id] of SCENES) if (on && !small.has(id)) { const b = await shot(id, 320, 200, 'image/jpeg'); if (b) small.set(id, await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); })); if (on) again((n) => n + 1); await new Promise((r) => setTimeout(r, 20)); } })(); return () => { on = false; }; }, []);
+  return <fieldset className="scenes"><legend>Picture</legend>{SCENES.map(([id, n]) => <label key={id}><input type="radio" name="scene" checked={at === id} onChange={() => set(id)} />{small.has(id) ? <img src={small.get(id)} alt="" /> : <span className="blank" />}<span>{n}</span></label>)}</fieldset>;
+}
+
+// ---- sound behind the gaze
+const HUM = 'hum', saved = (k: string, or: string) => { try { return localStorage.getItem(k) ?? or; } catch { return or; } }, store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only a convenience */ } };
+/** The app's own sound: seven soft notes, each fading into the next, made as it plays. */
+function hum(vol: number) {
+  const a = new AudioContext(), out = a.createGain(), soft = a.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 900; out.gain.value = 0; out.gain.linearRampToValueAtTime(vol * 0.5, a.currentTime + 3); soft.connect(out); out.connect(a.destination); let n = 0;
+  const note = () => { const base = [132, 148.5, 165, 176, 198, 220, 247.5][n++ % 7], t = a.currentTime; for (const [m, l] of [[1, 0.5], [1.004, 0.4], [1.5, 0.16], [2, 0.12], [0.5, 0.45]]) { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = base * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(l * 0.3, t + 7); g.gain.linearRampToValueAtTime(0, t + 21); o.connect(g); g.connect(soft); o.start(t); o.stop(t + 21.1); } }; note(); const x = setInterval(note, 14_000);
+  return { level: (v: number): void => { out.gain.setTargetAtTime(v * 0.5, a.currentTime, 0.3); }, stop: (s: number): void => { clearInterval(x); out.gain.setTargetAtTime(0, a.currentTime, s / 4); setTimeout(() => void a.close(), s * 1000 + 100); } };
+}
+/** Plays a file for as long as needed. The end of one round fades into the start of the next, so even a short sound has no gap or click. */
+function file(name: string, vol: number) {
+  const OVER = 3; let src = '', v = 0, to = vol, step = vol / 60, end = false, playing: HTMLAudioElement[] = [];
+  const add = () => { const a = new Audio(src); a.volume = 0; playing.push(a); a.play().catch((e) => { if (!end) say(e.name === 'NotSupportedError' ? 'This device cannot play this sound file. Please choose another.' : 'The sound could not start.'); }); };
+  const drop = (a: HTMLAudioElement) => { a.pause(); a.removeAttribute('src'); a.load(); playing = playing.filter((x) => x !== a); };
+  const x = setInterval(() => { v = v < to ? Math.min(to, v + step) : Math.max(to, v - step); if (end && v <= 0) { clearInterval(x); playing.forEach(drop); if (src.startsWith('blob:')) URL.revokeObjectURL(src); return; }
+    for (const a of [...playing]) { const d = a.duration, t = a.currentTime, long = d > OVER * 4, left = d - t, shape = long ? Math.min(1, a.dataset.first ? 1 : t / OVER, left / OVER) : 1; a.volume = Math.max(0, Math.min(1, v * shape)); if (!end && !a.dataset.next && (long ? left < OVER : a.ended)) { a.dataset.next = '1'; add(); } if (a.ended) drop(a); } }, 50);
+  void fileUrl(`/api/sounds/${encodeURIComponent(name)}`).then((u) => { src = u; if (end) return; add(); playing[0].dataset.first = '1'; }).catch(say); return { level: (n: number): void => { to = n; step = Math.max(0.01, n / 60); }, stop: (s: number): void => { end = true; to = 0; step = Math.max(v, 0.01) / (s * 20); } };
+}
+function useSound() {
+  const [list, setList] = useState<string[]>([]), [at, setAt] = useState(() => saved('gaze sound', '')), [vol, setVol] = useState(() => Number(saved('gaze volume', '0.5'))), on = useRef<ReturnType<typeof hum> | null>(null), [trying, setTrying] = useState(false), load = useCallback(async () => setList(await api('/sounds').catch(() => [])), []);
+  useEffect(() => { void load(); return () => { on.current?.stop(1.5); on.current = null; }; }, [load]); const real = at === HUM || list.includes(at) ? at : '';
+  const stop = useCallback((s = 1) => { on.current?.stop(s); on.current = null; setTrying(false); }, []), start = (what = real, v = vol) => { stop(0.4); if (what) on.current = what === HUM ? hum(v) : file(what, v); };
+  return { list, at: real, vol, load, start, stop, trying, test: () => { if (trying) stop(); else { start(); setTrying(true); } }, choose: (x: string) => { store('gaze sound', x); setAt(x); stop(0.4); if (x) { start(x); setTrying(true); } }, loud: (v: number) => { store('gaze volume', String(v)); setVol(v); on.current?.level(v); } };
+}
+function Sound({ s }: { s: ReturnType<typeof useSound> }) {
+  const pick = useRef<HTMLInputElement>(null), own = s.at && s.at !== HUM, title = (n: string) => n.replace(/\.[^.]+$/, '');
+  return <div className="stack" style={{ gap: '.6rem' }}><label style={{ maxWidth: '24rem' }}>Sound<select value={s.at} onChange={(e) => s.choose(e.target.value)}><option value="">Silence</option><option value={HUM}>Seven soft notes, made by the app</option>{s.list.map((n) => <option key={n} value={n}>{title(n)}</option>)}</select></label>
+    {s.at && <div className="row"><label className="row" style={{ gap: '.6rem' }}>Volume<input type="range" min={0.05} max={1} step={0.05} value={s.vol} onChange={(e) => s.loud(+e.target.value)} /></label><button className="btn small" onClick={s.test}>{s.trying ? 'Stop the sound' : 'Hear it'}</button></div>}
+    <div className="row"><button className="btn small" onClick={() => pick.current?.click()}>Add your own sound…</button><input ref={pick} type="file" hidden aria-label="Add your own sound" accept=".mp3,.m4a,.mp4,.aac,.ogg,.opus,.wav,.flac,.webm" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { const b = new FormData(); b.append('file', f); const x = await api('/sounds', b); await s.load(); s.choose(x.name); say(`Added: ${title(x.name)}`); } catch (y) { say(y); } }} />{own && <Act className="small" run={async () => { if (await sure(`Remove “${title(s.at)}” from this app? The file you added it from is not touched.`)) { const n = s.at; s.choose(''); await api(`/sounds/${encodeURIComponent(n)}`, undefined, 'DELETE'); await s.load(); } }}>Remove this sound</Act>}</div><p className="faint">Sound is there to help you settle. No study shows that a particular frequency heals or changes the brain.</p></div>;
+}
+const gazeLines = (min: number, wish: string): [number, string][] => { const u = (min * 60 - 72) / 8; return [[12, 'Sit upright and rest your hands. Let your eyes settle on the centre. Blink whenever you like.'], [u, 'Breathe in as the pattern grows, and out as it shrinks.'], [u, 'Let the outer rings blur. You do not need to follow them.'], [u, 'If a thought comes, let it pass at the edge, and return to the centre.'], [30, 'Five. Your shoulders are loosening. Four. Your breath is slower. Three. The room is quieter. Two. Nothing needs you now. One. Rest here.'], [u * 2, wish], [u, 'See yourself doing it: the desk, the page, your hands. Hear the room. Feel yourself begin.'], [u, wish], [u, 'Stay with the centre a little longer. There is nothing to get right.'], [30, 'Now come back. One. Feel your feet. Two. Move your fingers. Three. Take a deeper breath. Four. Look around the room. Five. Fully awake, and ready.']]; };
+const WISH = 'When I sit down to work, my mind settles on one thing.';
+/** After a long look, a sudden bright page is hard on the eyes. A black layer stays over the next page and clears slowly. */
+function dawn() { const d = document.createElement('div'); d.className = 'dawn'; d.setAttribute('aria-hidden', 'true'); document.body.append(d); setTimeout(() => d.remove(), 7000); }
+const SHRINK = 8, REST = 7; // seconds: the picture draws away, then the eyes rest on black
+/** Nothing but the picture, edge to edge. The way out appears only when the mouse moves, the screen is touched or a key is pressed. */
+function Gazing({ id, line, left, moving, closing, stop }: { id: SceneId; line: string; left: number; moving: boolean; closing: boolean; stop: () => void }) {
+  const box = useRef<HTMLDivElement>(null), [awake, setAwake] = useState(false), out = useRef(stop); out.current = stop;
+  useEffect(() => {
+    const el = box.current!; let was = false, t = 0, lock: any = null, gone = false; const from = Date.now(); el.focus();
+    void el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); // where that is refused, the picture still covers the whole window
+    (navigator as any).wakeLock?.request('screen').then((l: any) => { gone ? void l.release() : (lock = l); }).catch(() => {}); // the screen must not switch off half-way
+    const full = () => { if (document.fullscreenElement) was = true; else if (was) { was = false; out.current(); } }, wake = () => { if (Date.now() - from < 1200) return; setAwake(true); clearTimeout(t); t = window.setTimeout(() => setAwake(false), 2500); }, key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement && !was) out.current(); else wake(); };
+    document.addEventListener('fullscreenchange', full); el.addEventListener('pointermove', wake); el.addEventListener('pointerdown', wake); document.addEventListener('keydown', key);
+    return () => { gone = true; clearTimeout(t); void lock?.release(); document.removeEventListener('fullscreenchange', full); document.removeEventListener('keydown', key); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+  }, []);
+  return <div ref={box} className="gazing" data-awake={awake} data-closing={closing} tabIndex={-1} role="dialog" aria-label="Gaze practice"><div className="gazelens" style={{ '--shrink': SHRINK + 's' } as any}><Picture key={id} id={id} moving={moving} full /></div><p className="sr" aria-live="polite">{closing ? 'The picture is fading. Rest your eyes and blink slowly.' : line}</p>{closing && <p className="gazerest" aria-hidden="true">Rest your eyes. Blink slowly.</p>}<div className="gazeout">{!closing && <span role="timer">{clock(left)}</span>}<button className="btn small" onClick={stop}>{closing ? 'Skip' : 'Stop'}</button></div></div>;
+}
+const IDEAS = ['I am calm, and my mind is clear.', 'I give one thing my full attention.', 'I learn a little more every day.'];
+function Affirmations({ v, vol, setVol }: { v: Guide; vol: number; setVol: (n: number) => void }) {
+  const [text, setText] = useState<string | null>(null), kept = v.p?.affirmations ?? [], shown = text ?? kept.join('\n'), lines = shown.split('\n').map((x) => x.trim()).filter(Boolean), long = lines.some((x) => x.length > 200) || lines.length > 30, now = useRef<Playing | null>(null); useEffect(() => () => now.current?.stop(), []); if (!v.p) return null;
+  const save = async () => { if (!long && lines.join('\n') !== kept.join('\n')) await v.put({ affirmations: lines }); }, voice = v.p.whisperVoice || v.p.guideVoice, hear = async () => { sound(); await save(); now.current?.stop(); now.current = play(await clip(lines[0] ?? IDEAS[0], voice, true), loud(vol), true); };
+  return <div className="stack" style={{ gap: '.6rem' }}><label>Your affirmations, one on each line (optional)<textarea rows={4} value={shown} placeholder={IDEAS.join('\n')} onChange={(e) => setText(e.target.value)} onBlur={() => void save()} /></label>{long && <p className="note">Please keep to 30 lines of up to 200 letters each.</p>}<p className="faint">They are whispered very quietly under the sound, once you have settled. Short lines about what you do, in the present tense, work best. You can write in any language and choose a voice for it. {SENT}</p>
+    {lines.length > 0 && <div className="row"><label>Whispering voice<Pick v={v} value={v.p.whisperVoice} same="Same as the guide" set={(x) => void v.put({ whisperVoice: x })} /></label><label>How loud<input type="range" min={0.05} max={1} step={0.05} value={vol} onChange={(e) => setVol(+e.target.value)} /></label><Act className="small" run={hear}>Hear the whisper</Act></div>}</div>;
+}
+const loud = (v: number) => 0.012 + v * v * 0.5; // a slider that is fine-grained where it matters, at the quiet end
+/** Whispers the affirmations one after another, never while the guide is speaking. */
+function useWhispers(on: boolean, lines: string[], voice: string, vol: number, talking: () => boolean, ending: boolean) {
+  const over = useRef(ending); over.current = ending;
+  useEffect(() => { if (!on || !lines.length) return; let live = true, now: Playing | null = null, told = false; const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+    void (async () => { await wait(20); for (let i = 0; live && !over.current; i = (i + 1) % lines.length) { while (live && talking()) await wait(0.4); if (!live || over.current) break; try { const b = await clip(lines[i], voice, true); if (!live || over.current) break; if (talking()) { i--; await wait(0.5); continue; } now = play(b, loud(vol), true); await now.done; } catch (e) { if (!told) { told = true; say(e); } await wait(15); } await wait(5); } })();
+    return () => { live = false; now?.stop(3); }; }, [on]); // eslint-disable-line
+}
+export function Gaze({ done }: { done: Done }) {
+  const [min, setMin] = useState(3), [wish, setWish] = useState(WISH), [move, setMove] = useState(!still()), [aloud, setAloud] = useState(() => saved('gaze guide', '1') === '1'), [on, setOn] = useState(false), [closing, setClosing] = useState(false), [low, setLow] = useState(() => Number(saved('gaze whisper', '0.35'))), v = useVoice(), snd = useSound(), [id, setId] = useState<SceneId>(() => (SCENES.find(([x]) => x === saved('gaze picture', '')) ?? SCENES[0])[0]);
+  useEffect(() => { void api('/brain').then((l) => { const x = l.filter((y: any) => y.kind === 'intent').at(-1); if (x) setWish(x.data.text); }).catch(() => {}); }, []);
+  const lines = useRef<[number, string][]>([[1, '']]), result = useRef<{ detail: any }>({ detail: {} }), timers = useRef<number[]>([]), over = useRef(false);
+  const leave = useCallback(() => { if (over.current) return; over.current = true; timers.current.forEach(clearTimeout); dawn(); done(100, result.current.detail); }, [done]);
+  // The picture draws away and dims, black follows for a few seconds, and only then does the page come back, slowly.
+  const close = useCallback((detail: any) => { if (timers.current.length) return leave(); result.current = { detail }; setClosing(true); v.hush(2); snd.stop(SHRINK + REST); timers.current = [window.setTimeout(() => bell(), SHRINK * 1000), window.setTimeout(leave, (SHRINK + REST) * 1000)]; }, [leave, v.hush, snd.stop]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const end = useCallback(() => close({ minutes: min, say: 'You are back. Begin your task in the next minute, while your mind is quiet.' }), [close, min]), s = useScript(on ? lines.current : [[1, '']], on && !closing, aloud, v.speak, end), said = v.p?.affirmations ?? [];
+  useWhispers(on, said, v.p?.whisperVoice || v.p?.guideVoice || '', low, v.talking, closing || (on && s.left < 34));
+  if (on) return <Gazing id={id} line={s.line} left={s.left} moving={move} closing={closing} stop={() => close({ early: true, say: 'You stopped early, which is fine. Look around the room and stretch before you begin your task.' })} />;
+  return <section className="card violet stack"><h2>What to do</h2><p>The picture fills the whole screen, with nothing else on it. Rest your eyes on the still centre while everything else turns slowly around it. Breathe in as it grows and out as it shrinks, and with each breath out, say your sentence silently. At the end the picture slowly shrinks into black, so your eyes can recover before the page returns.</p><p className="faint">This is a simple form of self-hypnosis: focused attention, plus a suggestion you chose yourself. To stop sooner, press Esc, or move the mouse and press Stop.</p><Chooser at={id} set={(x) => { store('gaze picture', x); setId(x); }} /><div style={{ maxWidth: '17rem', margin: '0 auto', width: '100%' }}><Picture key={id} id={id} moving={move} /></div><div style={{ textAlign: 'center' }}><Act className="small" run={async () => { const b = await shot(id, 3840, 2160, 'image/png'); if (!b) throw new Error('This computer could not draw it that large.'); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${NAME[id]} 4K.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); }}>Save as a 4K picture</Act></div>
+    <label>Your sentence, in the present tense<input maxLength={200} value={wish} onChange={(e) => setWish(e.target.value)} /></label>
+    <label style={{ maxWidth: '16rem' }}>How long?<select value={min} onChange={(e) => setMin(+e.target.value)}>{[3, 5, 10].map((x) => <option key={x} value={x}>{x} minutes</option>)}</select></label>
+    <label className="check"><input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />Let the picture move</label><Sound s={snd} /><Aloud v={v} on={aloud} set={(x) => { store('gaze guide', x ? '1' : '0'); setAloud(x); }} why="A natural voice guides you through it and says your sentence for you, so your eyes can stay on the centre." /><Affirmations v={v} vol={low} setVol={(n) => { store('gaze whisper', String(n)); setLow(n); }} />
+    <p className="note"><strong>Please skip this</strong> if you have epilepsy or patterns make you unwell, if you have had psychosis or often feel cut off from reality, or if you are driving or looking after someone. You stay in control throughout, and can stop at any moment. It does not flash.</p>
+    <div><Act className="main" disabled={!wish.trim()} slow="Preparing the voice…" run={async () => { sound(); v.hush(); lines.current = gazeLines(min, wish.trim()); if (wish.trim() !== WISH) await api('/brain', { kind: 'intent', data: { text: wish.trim() } }).catch(say);
+      if (v.p) { const w = v.p.whisperVoice || v.p.guideVoice, first = [...(aloud ? lines.current.slice(0, 2).map((l) => clip(l[1], v.p!.guideVoice)) : []), ...said.slice(0, 1).map((x) => clip(x, w, true))]; await Promise.race([Promise.allSettled(first), new Promise((r) => setTimeout(r, 8000))]); void (async () => { if (aloud) for (const l of lines.current.slice(2)) await clip(l[1], v.p!.guideVoice).catch(() => {}); for (const x of said.slice(1)) await clip(x, w, true).catch(() => {}); })(); } // the rest is fetched while you settle
+      snd.start(snd.at, aloud ? snd.vol * 0.55 : snd.vol); setOn(true); }}>Begin</Act></div></section>;
+}

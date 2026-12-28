@@ -1,0 +1,66 @@
+# How the staged app is packed. Used by scripts/build.mjs.
+appId: com.suprasuta.questionnaire
+productName: Suprasuta Questionnaire
+electronVersion: 45.8.2
+copyright: Copyright (c) 2026 Narashiman Krishnamurthy
+directories:
+  output: ../../release
+  buildResources: ../../assets
+files:
+  - "**/*"
+extraResources:
+  - from: ../THIRD-PARTY-NOTICES.txt
+    to: THIRD-PARTY-NOTICES.txt
+asar: true
+# Speech recognition is a native program and its helper runs beside it, so both stay as ordinary files.
+asarUnpack:
+  - server/voice-worker.mjs
+  - node_modules/onnxruntime-node/**
+  - node_modules/onnxruntime-common/**
+publish: null
+npmRebuild: false
+nodeGypRebuild: false
+compression: maximum
+electronLanguages: [en-US, en-GB]
+# Switches built into the app that nothing can turn back on (the same as Markdown Notes).
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+  grantFileProtocolExtraPrivileges: false
+  enableEmbeddedAsarIntegrityValidation: true
+win:
+  icon: ../../assets/icon.ico
+nsis:
+  # One click, only for this Windows account, so Windows never asks for administrator permission.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Suprasuta Questionnaire
+  runAfterFinish: true
+  packElevateHelper: false
+  # Learning is in the person's own folder and is never touched by removing the app.
+  deleteAppDataOnUninstall: false
+  include: ../../assets/installer.nsh
+  artifactName: Suprasuta-Questionnaire-Setup-${env.SQ_RELEASE}-${arch}.${ext}
+appx:
+  # identityName and publisher must match Partner Center, Product identity, exactly. Publisher is the same as Markdown Notes.
+  # identityName is what the Store gives when "Suprasuta Questionnaire" is reserved; check it there before uploading.
+  identityName: Narashiman.SuprasutaQuestionnaire
+  publisher: CN=005C2E45-50DB-47BC-8A87-8C363696127C
+  publisherDisplayName: Narashiman
+  displayName: Suprasuta Questionnaire
+  applicationId: SuprasutaQuestionnaire
+  backgroundColor: "#181a1e"
+  languages: [en-GB, en-US]
+  showNameOnTiles: true
+  minVersion: 10.0.17763.0
+  maxVersionTested: 10.0.26100.0
+  capabilities: [runFullTrust, microphone, internetClient]
+  artifactName: Suprasuta-Questionnaire-${env.SQ_RELEASE}-${arch}.${ext}
+linux:
+  target: dir
+  icon: ../../assets/icon.png

@@ -1,0 +1,65 @@
+# Architecture
+
+One program (a modular monolith) in TypeScript: a small server on this computer and a React page in the browser.
+
+```
+web/src        screens (React, Vite), look taken from Suprasuta Astrology
+server/app.ts  web addresses, sign-in checks, input validation
+server/study.ts  learning data: coverage, next question, evidence, schedule
+server/jobs.ts   background work, saved after every step
+server/library.ts  one visible folder per book; restores a book from it without AI
+server/voice.ts  speech to text, replaceable (this computer or Groq)
+server/docs      reading PDF, Word, EPUB, Markdown, text
+server/learn     mapping, questions, marking, mastery, scheduling, built-in engine
+server/ai        providers, one-request client, router (order, limits, failover)
+server/db.ts     SQLite and migrations
+```
+
+## Decisions
+| Decision | Why | Alternative |
+|---|---|---|
+| Node.js, one language | Reuses Manana's tested engine; easy desktop app later | Python has better PDF tools but adds a second language |
+| SQLite built into Node | Nothing to install or compile on ARM Windows | PostgreSQL, for the hosted version: replace `server/db.ts` |
+| Plain CSS with Astrology's tokens | Same look with no translation layer | Tailwind |
+| Jobs in the database | Survive restarts; nothing extra to run | Redis queue |
+| PDF read in pieces from disk | A 316 MB book does not fill memory | Loading it whole |
+
+## Which AI is used
+Mapping and marking go to the strongest free model first (Groq in our tests); a small Gemini model drafts questions. At a limit: another provider, then a second key.
+Marking waits up to 65 seconds for its turn rather than giving a weaker mark. Background work pauses and resumes. Paid models are used only after you allow each key.
+To add a provider, add one entry to `server/ai/providers.ts`.
+
+## Security
+Listens on 127.0.0.1 only; checks address, origin and a custom header. Passwords use scrypt. API keys use AES-256-GCM, tied to profile and provider, with the master key protected by Windows (DPAPI).
+Sign-in uses PKCE, state and nonce, asks only for name and email, and stores no Google or Microsoft token. Book and learner text is passed to AI as data, and replies must fit a schema.
+Limits: files in `data/` and `QnA-Built-by-apps/` are not encrypted, and a program running under your own Windows account could read them.
+
+## Database changes
+Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next start, after the daily backup. Never edit an old entry.
+
+## Browser memory
+`web/src/remember.ts` keeps settings, file locations and the current session (question IDs, never wording) in IndexedDB. The database remains the real record.
+
+## Versions
+`yyyymmdd.main.minor` in `package.json`; see `CHANGELOG.md`.
+
+## Brain training
+- `web/src/puzzles.ts` makes every puzzle. Pure functions with a replaceable random source; `tests/brain.test.ts` checks them in bulk (one solution per sudoku, reasoning forms proved by brute force).
+- `web/src/puzzles.tsx` plays them, `settle.tsx` holds the guided practices and the gaze pattern, `brain.tsx` the section itself, `brain-content.ts` all wording and sources. `train.tsx` lists every exercise.
+- One table, `brain`, holds pictures, routes, habits, wishes, notes and balance as typed JSON (`server/learn/brain.ts`). Pictures and routes use the same spaced review as questions. Nothing here uses AI or affects mastery.
+- `web/src/scenes.ts` holds the gaze pictures made of light (one small WebGL program each) and `drawings.ts` those made of lines. To add one: a line in `SCENES` and its body. The Sri Yantra numbers were solved, not traced; `tests/yantra.test.ts` checks all 24 crossings.
+- `server/sounds.ts` keeps the learner's own sounds in `data/sounds`. They are never packed or published.
+
+## To do
+- `server/tasks.ts`: routes, repeats (`nextDue`), and `Reminders`, which checks the clock every 10 seconds. `windowsNotice` passes the words as environment variables, never as part of a command.
+- Epics, stories and tasks share one table (`kind`, `parent_id`); subtasks are the `steps` of a task. `state` and `rank` are the column and place on the board. Finished means `done_at`, on the board and everywhere else.
+- `web/src/todo.tsx` has the lists, one task row, the question after an exercise and the reminder card; `web/src/board.tsx` has the board, epics and guide. A `tasks` browser event keeps every view in step.
+
+## Puzzles, habits, progress and files
+- `shared/catalogue.ts` lists every puzzle, one line each. To add one: a line there, and a maker of the same name in `web/src/quizzes.ts` (questions, quick rounds) or `web/src/games.ts` (boards). `tests/catalogue.test.ts` fails if either half is missing. `web/src/playground.tsx` plays them all.
+- `shared/habits.ts` works out how a habit is going. `shared/measure.ts` defines every measure and how two stretches of time are compared. Both are used by server, screens and reports.
+- `server/progress.ts` turns all records into one row per day. Learning totals are also stored in `days`, so removing a book keeps them. `server/report.ts` makes the report.
+- `server/files.ts` owns `Profiles/<name>/`. `Records` and `Summary.md` are written by the app; `My files` belongs to the learner. Every path is checked as written and after following links. Images and text can be shown; everything else is only downloaded.
+
+## The Windows app
+`windows/src/main.mjs` opens the window and starts the same server as a helper process. They talk through `server/desktop.ts`. The window sends a secret with every request, made fresh at each start, so no browser or other program can use the server. A Google or Microsoft sign-in opens in the real browser and is handed back to the window. The app stores only its own small settings in AppData; learning stays in the folder the learner chose, in the same layout as the browser version, so both can use it, one at a time (`data/one-at-a-time.lock`).

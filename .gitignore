@@ -1,0 +1,20 @@
+node_modules/
+web/dist/
+data/
+QnA-Built-by-apps/
+Profiles/
+resources/
+_to_delete/
+config/signin.local.json
+.env*
+!.env.example
+*.db
+*.tgz
+*keys*.txt
+web/public/gaze-picture.jpg
+windows/stage/
+windows/release/
+dist-web/
+.vercel/
+# Five pages of a published book, used only for tests on the owner's computer
+tests/fixture.pdf

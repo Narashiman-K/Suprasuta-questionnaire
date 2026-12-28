@@ -1,0 +1,19 @@
+{
+  "name": "suprasuta-questionnaire-windows",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Packs Suprasuta Questionnaire as a Windows app. The version comes from the project's own package.json.",
+  "scripts": {
+    "installer": "node scripts/build.mjs --installer",
+    "store": "node scripts/build.mjs --store",
+    "try": "node scripts/build.mjs --stage && electron stage/app",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}

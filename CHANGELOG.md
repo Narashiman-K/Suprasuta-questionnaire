@@ -1,0 +1,61 @@
+# Changes
+
+Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
+
+## 20261229.2.0
+- Web version: the same app in a browser, on a computer or a phone, with no server of ours holding anything. On the first visit it asks for agreement, where the learning is or should be kept, and for reminders. It can be put on a phone's home screen and opens without internet.
+- One learning on every device. It can live in a folder on the device, in OneDrive or in Google Drive. Existing profiles, books and answers appear as they are. Each device has its own working copy and exchanges changes; nothing is overwritten.
+- Windows app: works on its own copy too, so the learning folder can safely be in OneDrive or Google Drive and open elsewhere at the same time. The first start takes the folder over and keeps a copy named before-sharing in data/backups.
+- "Save a copy as one file" and "Copy it in from files" carry learning between devices by hand.
+- Gaze: natural voices only (Microsoft's), your own affirmations whispered under the sound, and a slow close: the picture shrinks into black and your eyes rest before the page returns.
+- A disclaimer before first use, readable again in Settings. Copyright and version at the bottom right of each page. Version in the Windows title bar.
+- Database version 8 adds one small table.
+
+## 20261229.1.8
+- Windows app: its own window, an icon near the clock, start with Windows, Windows notifications, and a one-click installer that needs no administrator permission. An update asks the open app to save and close by itself. Folder `windows`.
+- Only one copy of the app can have a learning folder open. A learning folder from a newer version is refused with a clear reason instead of being changed.
+- Gaze and suggest: thirteen pictures worked out for the screen's own resolution, edge to edge with nothing else on it. Sri Yantra with exact geometry, golden mandala, Shri Ram, orbits, ember ring, neon tunnel, star gate, seven-colour lotus, galaxy, stained glass, aurora, moonlit water. Save any as a 4K picture. The earlier added picture is gone.
+- Sound for the gaze: your own files, or seven soft notes made by the app. Short sounds repeat without a gap.
+- "Read the words aloud" is now "Speak the guidance to me": it says what it does, plays a sample at once and lets you choose the voice.
+- Questions such as "Delete this?" appear inside the page.
+
+## 20261228.1.6
+- Brain: 132 puzzles in six kinds, made fresh each time and harder as you improve. Five for today, search, and "surprise me".
+- Habits: five questions build a habit or help stop one, after the four laws in Atomic Habits. Twelve-week calendar, how often you kept it and came back, its own history, reminders. What has changed in your life, beside what the app notices.
+- Progress: overview, closer looks, comparing any two stretches of time, printable reports, and every record with search, removal and download.
+- A profile folder with a summary, a table for each area, reports, and your own files. See, upload, edit, rename, download and remove files from the app.
+- An export can be brought back.
+- Daily totals and the answers table keep their history when a book is taken out.
+- Database version 7 adds five tables and moves earlier habits into them.
+
+## 20261228.1.5
+- To do: My day, starred, planned, own lists, subtasks, repeats, notes. Finished tasks are struck out and can be taken back.
+- A board with To do, Doing and Done. Cards move by mouse, touch, arrow keys or buttons; dropping one on Done strikes it out.
+- Epics hold stories, stories hold tasks, tasks hold subtasks, each with its progress. A five-step guide and an example to play with.
+- After a brain exercise the app asks what you will do now and puts it on the list. Parked thoughts can go there too.
+- Reminders at a time, or by event: after a brain exercise, after a focus session, or on opening the app. Also shown by Windows. During a focus session only starred ones come through.
+- On a phone, Gaps, AI and Settings are behind More.
+- Database version 6 adds two tables.
+
+## 20261228.1.4
+- Brain: settling (5-4-3-2-1, a turning pattern with your own sentence, three-minute pause, body scan), a memory studio (seven principles, pictures checked at growing intervals, memory routes, spelling), five memory exercises, nine puzzles, daily practice, progress, and what came from each book.
+- Settle with 5-4-3-2-1 before any focus session. Turn any concept into a memory picture.
+- Fixed: after "Carry on", the count of answered questions could fall back to zero on screen. No answers were lost.
+- Database version 5 adds one table. A copy of the database is kept before the update.
+
+## 20261228.1.3
+- Focus training: a four-week programme, three exercises, if-then plans, how attention is taken, session length that adapts, progress.
+- Starting the app now replaces an older copy that is still running, and the screens say so if the two do not match.
+
+## 20261228.1.2
+- Speak your answers, with speech recognition on this computer or through Groq.
+- Focus sessions: timer, parked thoughts, pause, breathing, reflection, session history.
+- Choose the folder where books are kept, and move existing books there.
+- The browser remembers settings, file locations and your place in a session (IndexedDB). Never any content.
+- Every screen checked at 360 pixels wide.
+
+## 20261228.1.1 (was shown as 0.2.0)
+- One visible folder per book; practise saved questions again without AI; the same file is recognised.
+
+## 20261228.1.0 (was shown as 0.1.0)
+- First working version.
