@@ -11,6 +11,7 @@ import { SignIn } from '../server/oauth.ts';
 import { Library } from '../server/library.ts';
 import { Study } from '../server/study.ts';
 import { LocalWhisper } from '../server/voice.ts';
+import { Narrator, NeedsVoice } from '../server/narrator.ts';
 import { tidy, type Speaker } from '../server/speech.ts';
 process.env.SQ_NO_OLLAMA = '1';
 
@@ -49,12 +50,14 @@ export class FakeSpeaker implements Speaker {
   async voices() { if (this.down) throw new Error('down'); return tidy([{ ShortName: 'en-IN-NeerjaNeural', FriendlyName: 'Microsoft Neerja Online (Natural) - English (India)', Gender: 'Female', Locale: 'en-IN' }, { ShortName: 'en-IN-PrabhatNeural', FriendlyName: 'Microsoft Prabhat Online (Natural) - English (India)', Gender: 'Male', Locale: 'en-IN' }, { ShortName: 'hi-IN-SwaraNeural', FriendlyName: 'Microsoft Swara Online (Natural) - Hindi (India)', Gender: 'Female', Locale: 'hi-IN' }, { ShortName: 'Old robot voice', Locale: 'en-US' }]); }
   async speak(voice: string, text: string, slower: number) { if (this.down) throw new Error('down'); this.said.push({ voice, text, slower }); const n = 24_000 * (0.4 + Math.min(2, text.length / 60)) | 0, b = Buffer.alloc(44 + n * 2); b.write('RIFF'); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(24_000, 24); b.writeUInt32LE(48_000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.sin(i / 20) * 6000, 44 + i * 2); return b; }
 }
+/** A stand-in for the narrator: a short tone. `here` says whether the voice was fetched. */
+export class FakeNarrator extends Narrator { here = true; spoke: { voice: string; text: string }[] = []; override best() { return this.here ? 'kokoro-small' : null; } override async say(voice: string, text: string) { if (!this.here) throw new NeedsVoice(); this.spoke.push({ voice, text }); return Buffer.from(await new FakeSpeaker().speak(voice, text, 0)); } override async download() { this.here = true; } override list() { return super.list().map((m) => ({ ...m, state: this.here && m.id === 'kokoro-small' ? 'ready' : 'none' })); } }
 export async function world(dir = mkdtempSync(path.join(os.tmpdir(), 'sq-')), ai = new FakeAi(), master = randomBytes(32)) {
   mkdirSync(path.join(dir, 'files'), { recursive: true });
   const db = new Db(path.join(dir, 't.db')), router = new Router(db, master, ai.make); router.sleep = async () => {};
   const study = new Study(db, router), lib = new Library(db, path.join(dir, 'QnA'), path.join(dir, 'files')), jobs = new Jobs(study, lib);
   const voice = new FakeVoice(path.join(dir, 'speech'));
-  const speaker = new FakeSpeaker(), app = await buildApp({ speaker, voice, db, router, study, jobs, lib, signIn: new SignIn('/none'), dataDir: dir, webDir: '/none', port: 4780 });
+  const speaker = new FakeSpeaker(), narrator = new FakeNarrator(path.join(dir, 'speech')), app = await buildApp({ speaker, narrator, voice, db, router, study, jobs, lib, signIn: new SignIn('/none'), dataDir: dir, webDir: '/none', port: 4780 });
   let cookie = '';
   const call = async (method: string, url: string, body?: any, headers: Record<string, string> = {}) => {
     const r = await app.inject({ method: method as any, url, headers: { host: 'localhost:4780', 'x-suprasuta': '1', cookie, ...headers }, ...(body !== undefined ? { payload: body } : {}) });
@@ -63,7 +66,7 @@ export async function world(dir = mkdtempSync(path.join(os.tmpdir(), 'sq-')), ai
   };
   const drain = async (max = 200) => { for (let i = 0; i < max && await jobs.tick(); i++); };
   const upload = (name: string, data: Buffer, mode = 'cloud') => { const b = 'xx123'; return call('POST', `/api/documents?mode=${mode}`, Buffer.concat([Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: application/octet-stream\r\n\r\n`), data, Buffer.from(`\r\n--${b}--\r\n`)]), { 'content-type': `multipart/form-data; boundary=${b}` }); };
-  return { speaker, dir, lib, voice, db, router, study, jobs, app, ai, master, call, drain, upload, setCookie: (c: string) => { cookie = c; }, getCookie: () => cookie, async close() { await jobs.stop(); await app.close(); lib.flush(); db.close(); } };
+  return { speaker, narrator, dir, lib, voice, db, router, study, jobs, app, ai, master, call, drain, upload, setCookie: (c: string) => { cookie = c; }, getCookie: () => cookie, async close() { await jobs.stop(); await app.close(); lib.flush(); db.close(); } };
 }
 export async function ready(o: { key?: boolean; mode?: string } = {}) {
   const w = await world();

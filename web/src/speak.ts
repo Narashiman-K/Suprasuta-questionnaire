@@ -1,6 +1,9 @@
 // Plays natural voices, either as they are or as a whisper. One sound system is shared, so voice, whisper and bell blend with whatever else is playing.
 import { send } from './lib.tsx';
+import { isNarrator, recording } from '../../shared/guidance.ts';
 import { whisper } from './whisper.ts';
+/** The voice is not on this device yet, and these words were not recorded beforehand. */
+export class NoVoice extends Error { constructor() { super('To hear these words, fetch the voice first. The button is just below.'); } }
 let box: { a: AudioContext; near: GainNode; far: GainNode } | null = null;
 /** Must first be called from a click, or the browser keeps it silent. */
 export function sound() {
@@ -11,8 +14,8 @@ export function sound() {
 }
 const clips = new Map<string, Promise<AudioBuffer>>();
 export function clip(text: string, voice: string, whispered = false): Promise<AudioBuffer> {
-  const k = `${whispered}|${voice}|${text}`, have = clips.get(k); if (have) return have; if (clips.size > 80) clips.clear();
-  const p = (async () => { const r = await send('/api/speech', { method: 'POST', headers: { 'x-suprasuta': '1', 'content-type': 'application/json' }, body: JSON.stringify({ voice, text, slower: whispered ? 24 : 20 }) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'The natural voice could not be played.');
+  const k = `${whispered}|${voice}|${text}`, have = clips.get(k); if (have) return have; if (clips.size > 80) clips.clear(); const made = recording(text, voice);
+  const p = (async () => { const r = made ? await fetch(made) : await send('/api/speech', { method: 'POST', headers: { 'x-suprasuta': '1', 'content-type': 'application/json' }, body: JSON.stringify({ voice, text, slower: isNarrator(voice) ? 0 : whispered ? 24 : 20 }) }); if (r.status === 409) throw new NoVoice(); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'The natural voice could not be played.');
     const { a } = sound(), b = await a.decodeAudioData(await r.arrayBuffer()); if (!whispered) return b; const w = whisper(b.getChannelData(0), b.sampleRate), o = a.createBuffer(1, w.length, b.sampleRate); o.copyToChannel(w, 0); return o; })();
   clips.set(k, p); p.catch(() => clips.delete(k)); return p;
 }

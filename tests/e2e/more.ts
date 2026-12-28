@@ -17,14 +17,14 @@ import { LocalWhisper } from '../../server/voice.ts';
 import { CATALOGUE } from '../../shared/catalogue.ts';
 import { GAMES } from '../../web/src/games.ts';
 import { QUIZ } from '../../web/src/quizzes.ts';
-import { FakeAi, FakeSpeaker, FakeVoice } from '../helpers.ts';
+import { FakeAi, FakeNarrator, FakeSpeaker, FakeVoice } from '../helpers.ts';
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'sq-e2e-')), port = 4793, ai = new FakeAi(), master = randomBytes(32), root = path.resolve(import.meta.dirname, '../..'), shots = process.env.SHOTS;
 mkdirSync(path.join(dir, 'files')); if (shots) mkdirSync(shots, { recursive: true });
-const speaker = new FakeSpeaker();
+const speaker = new FakeSpeaker(), narrator = new FakeNarrator(path.join(dir, 'speech'));
 async function start() {
   const db = new Db(path.join(dir, 'e.db')), router = new Router(db, master, ai.make), study = new Study(db, router), lib = new Library(db, path.join(dir, 'QnA'), path.join(dir, 'files')), jobs = new Jobs(study, lib);
-  const app = await buildApp({ speaker, voice: process.env.SPEECH ? new LocalWhisper(process.env.SPEECH_MODELS!) : new FakeVoice(path.join(dir, 'speech')), db, router, study, jobs, lib, signIn: new SignIn('/none'), dataDir: dir, webDir: path.join(root, 'web/dist'), port });
+  const app = await buildApp({ speaker, narrator, voice: process.env.SPEECH ? new LocalWhisper(process.env.SPEECH_MODELS!) : new FakeVoice(path.join(dir, 'speech')), db, router, study, jobs, lib, signIn: new SignIn('/none'), dataDir: dir, webDir: path.join(root, 'web/dist'), port });
   await app.listen({ port, host: '127.0.0.1' }); jobs.start(); lib.start(); return { db, async stop() { await app.close(); await jobs.stop(); lib.stop(); db.close(); } };
 }
 let s = await start();

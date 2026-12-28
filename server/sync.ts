@@ -24,7 +24,7 @@ export const SHARED = 'data/questionnaire.db';
 /** Every saved copy carries its own number in its first 100 bytes. File times are too coarse to tell apart two copies saved in the same instant. */
 export const MARK = [68, 72] as const, markOf = (d: Uint8Array) => [...d.subarray(...MARK)].map((x) => x.toString(16).padStart(2, '0')).join('');
 /** Never leaves the device: who is signed in here, AI keys (locked to this device anyway), work in progress, and use counts. */
-export const OWN = ['logins', 'api_keys', 'jobs', 'usage'];
+export const OWN = ['logins', 'api_keys', 'jobs', 'usage', 'key_here'];
 const SEEN = 'INSERT OR IGNORE INTO seen VALUES(?,max(?,(SELECT coalesce(max(at),0)+1 FROM seen)))'; // always later than every other, whatever this device's clock says
 const q = (n: string) => `"${n.replaceAll('"', '""')}"`;
 
@@ -38,6 +38,7 @@ const same = (a: Row | undefined, b: Row | undefined, cols: string[]) => !!a && 
 /** Both sides changed the same row. Each field changed on one side only keeps that change; where both changed it, the later or fuller one is kept. */
 function blend(t: Shape, mine: Row, theirs: Row, base: Row | undefined): Row {
   if (t.name === 'schedule') { const at = (r: Row) => { try { return Date.parse(JSON.parse(r.card).last_review) || 0; } catch { return 0; } }; return at(mine) >= at(theirs) ? mine : theirs; }
+  if (t.name === 'key_box') return mine.at >= theirs.at ? mine : theirs; // a locked key is one piece
   if (t.name === 'days') { try { const a = JSON.parse(mine.data), b = JSON.parse(theirs.data), o: Row = { ...b }; for (const k of Object.keys(a)) o[k] = typeof a[k] === 'number' && typeof b[k] === 'number' ? Math.max(a[k], b[k]) : (a[k] ?? b[k]); return { ...mine, data: JSON.stringify(o) }; } catch { return mine; } }
   const o: Row = {}; for (const c of t.cols) o[c] = mine[c] === theirs[c] ? mine[c] : base && mine[c] === base[c] ? theirs[c] : base && theirs[c] === base[c] ? mine[c] : base ? mine[c] : theirs[c]; return o;
 }

@@ -34,7 +34,7 @@ export async function http(url: string, headers: Record<string, string>, body: u
   try {
     res = await fetch(url, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(ms), redirect: 'error' });
     if (res.ok) return await res.json();
-  } catch (e) { throw new AiError('down', redact(`${new URL(url).host} did not answer (${(e as Error).name === 'TimeoutError' ? 'timed out' : 'network problem'}).`, [key])); }
+  } catch (e) { if ((e as Error).name === 'NeedsRelay') throw new AiError('refused', (e as Error).message); throw new AiError('down', redact(`${new URL(url).host} did not answer (${(e as Error).name === 'TimeoutError' ? 'timed out' : 'network problem'}).`, [key])); }
   const text = (await res.text().catch(() => '')).slice(0, 4000);
   const after = Number(res.headers.get('retry-after')) || seconds(text) || Number(text.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1]) || 0;
   const err = new AiError(classify(res.status, text), redact(`${new URL(url).host} returned ${res.status}: ${text.slice(0, 300)}`, [key]), after);

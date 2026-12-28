@@ -45,16 +45,16 @@ export function split(a: Float32Array, max = 28 * RATE, min = 12 * RATE): Float3
   out.push(a.subarray(from)); return out;
 }
 
-export class LocalWhisper implements Transcriber {
-  dir: string; #worker: Worker | null = null; #model = ''; #wait = new Map<number, { w: Worker; ok: (t: string) => void; no: (e: Error) => void }>(); #n = 0; #idle: NodeJS.Timeout | null = null; #queue: Promise<unknown> = Promise.resolve();
-  progress = new Map<string, { done: number; error: string | null }>(); model = '';
-  constructor(dir: string) { this.dir = dir; }
+/** Model files on this device: fetched only when asked, checked, listed and removed. */
+export class ModelFiles {
+  dir: string; models: VoiceModel[]; progress = new Map<string, { done: number; error: string | null }>();
+  constructor(dir: string, models: VoiceModel[]) { this.dir = dir; this.models = models; }
   #folder(m: VoiceModel) { return path.join(this.dir, m.id); }
-  ready(id: string) { const m = MODELS.find((x) => x.id === id); return !!m && m.files.every((f) => { const p = path.join(this.#folder(m), f.name); return existsSync(p) && statSync(p).size === f.size; }); }
-  list() { return MODELS.map((m) => { const p = this.progress.get(m.id); return { id: m.id, label: m.label, about: m.about, mb: Math.round(m.files.reduce((s, f) => s + f.size, 0) / 1e6), state: this.ready(m.id) ? 'ready' : p && !p.error ? 'downloading' : 'none', percent: p ? Math.round((100 * p.done) / m.files.reduce((s, f) => s + f.size, 0)) : 0, error: p?.error ?? null }; }); }
+  ready(id: string) { const m = this.models.find((x) => x.id === id); return !!m && m.files.every((f) => { const p = path.join(this.#folder(m), f.name); return existsSync(p) && statSync(p).size === f.size; }); }
+  list() { return this.models.map((m) => { const p = this.progress.get(m.id); return { id: m.id, label: m.label, about: m.about, mb: Math.round(m.files.reduce((s, f) => s + f.size, 0) / 1e6), state: this.ready(m.id) ? 'ready' : p && !p.error ? 'downloading' : 'none', percent: p ? Math.round((100 * p.done) / m.files.reduce((s, f) => s + f.size, 0)) : 0, error: p?.error ?? null }; }); }
   // Only starts when the person asks. Each file must match the size and fingerprint recorded in this app, or it is thrown away.
   async download(id: string) {
-    const m = MODELS.find((x) => x.id === id); if (!m) throw new VoiceError('Unknown speech model.');
+    const m = this.models.find((x) => x.id === id); if (!m) throw new VoiceError('Unknown speech model.');
     if (this.ready(id) || (this.progress.get(id) && !this.progress.get(id)!.error)) return;
     const p = { done: 0, error: null as string | null }; this.progress.set(id, p);
     try {
@@ -70,7 +70,15 @@ export class LocalWhisper implements Transcriber {
       this.progress.delete(id);
     } catch (e) { p.error = `The download did not finish (${(e as Error).message}). Check your connection and try again.`; }
   }
-  remove(id: string) { const m = MODELS.find((x) => x.id === id); if (!m) return; if (this.#model === id) this.#close(); this.progress.delete(id); rmSync(this.#folder(m), { recursive: true, force: true }); }
+  remove(id: string) { const m = this.models.find((x) => x.id === id); if (!m) return; this.letGo(id); this.progress.delete(id); rmSync(this.#folder(m), { recursive: true, force: true }); }
+  /** Called before a model's files are removed. */
+  letGo(_id: string) {}
+}
+
+export class LocalWhisper extends ModelFiles implements Transcriber {
+  #worker: Worker | null = null; #model = ''; #wait = new Map<number, { w: Worker; ok: (t: string) => void; no: (e: Error) => void }>(); #n = 0; #idle: NodeJS.Timeout | null = null; #queue: Promise<unknown> = Promise.resolve(); model = '';
+  constructor(dir: string) { super(dir, MODELS); }
+  override letGo(id: string) { if (this.#model === id) this.#close(); }
   transcribe(audio: Float32Array, language: string): Promise<string> { const r = this.#queue.then(() => this.#run(audio, language)); this.#queue = r.catch(() => {}); return r; }
   async #run(audio: Float32Array, language: string) {
     if (!this.ready(this.model)) throw new VoiceError('The speech model is not on this device yet.');

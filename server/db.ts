@@ -70,6 +70,9 @@ const MIGRATIONS: string[] = [
   DELETE FROM brain WHERE kind='habit';`,
   // 8: which saved versions of the shared file this copy already includes (see sync.ts)
   `CREATE TABLE IF NOT EXISTS seen(id TEXT PRIMARY KEY, at INTEGER NOT NULL);`,
+  // 9: AI keys on more devices: locked for the shared file, and this device's own copy of the code (see key-share.ts)
+  `CREATE TABLE IF NOT EXISTS key_box(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, blob TEXT NOT NULL, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS key_here(profile_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE, code TEXT NOT NULL, known TEXT NOT NULL DEFAULT '{}');`,
 ];
 
 export const SCHEMA = MIGRATIONS.length;

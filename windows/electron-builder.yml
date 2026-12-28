@@ -15,6 +15,8 @@ asar: true
 # Speech recognition is a native program and its helper runs beside it, so both stay as ordinary files.
 asarUnpack:
   - server/voice-worker.mjs
+  - server/narrator-worker.mjs
+  - voices/**
   - node_modules/onnxruntime-node/**
   - node_modules/onnxruntime-common/**
 publish: null

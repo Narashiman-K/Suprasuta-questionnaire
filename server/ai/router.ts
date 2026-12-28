@@ -41,6 +41,9 @@ export class Router {
     if (provider === 'cloudflare') return PROVIDERS.cloudflare.baseUrl.replace('{account}', encodeURIComponent(extra ?? ''));
     return undefined;
   }
+  /** Locks and opens things with this device's own key, which never leaves it. */
+  lockHere(plain: string, name: string) { return encryptSecret(plain, this.#master, name); }
+  openHere(blob: string, name: string) { return decryptSecret(blob, this.#master, name); }
   keyOf(r: Row) { return decryptSecret(r.blob, this.#master, `${r.profile_id}:${r.provider}:${r.id}`); }
   // Keys that may be used without asking again: switched on, valid, and either free or explicitly allowed to cost money.
   usable(profile: string, purpose = ''): Row[] {

@@ -1,6 +1,6 @@
 # Putting the web version online
 
-The web version is the same app, with its server running inside the browser. The website itself only hands out the program files and has three small helpers: two for the natural voice and one for AI services that do not answer a browser directly. It has no database and keeps nothing.
+The web version is the same app, with its server running inside the browser. The website itself only hands out the program files and has three small helpers: two for online voices in other languages and one, off unless the learner allows it, for AI services that do not answer a browser directly. It has no database and keeps nothing.
 
 ## 1. Vercel
 1. In Vercel, open the project linked to the GitHub repository. Everything it needs is in `vercel.json`, so there is nothing to choose.
@@ -29,7 +29,7 @@ Google's ordinary permission shows an app only the files that the app itself mad
 - **Same computer, Chrome or Edge:** press *Choose a folder* and pick the same folder the Windows app uses.
 - **iPhone, Safari and Firefox** cannot open a folder. Use the cloud drive there, or *Copy it in from files*.
 
-AI keys are locked to each device on purpose. Add them once on each.
+AI keys are locked to each device. To use them everywhere, open AI on the device that has them, press *Share my keys, locked*, and type the code it shows on the other device. The code never enters the shared folder.
 
 ## How devices stay in step
 Each device works on its own copy and exchanges changes with `data/questionnaire.db` in the folder: every 15 to 20 seconds, when you leave or return to the page, and when you close the app. If two devices changed different things, both changes are kept. If both changed the very same field, the device that syncs last decides. If something was deleted on one device but changed on another, it is kept.

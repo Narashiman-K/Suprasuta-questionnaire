@@ -17,7 +17,9 @@ const say = (type: string, data?: unknown) => postMessage({ type, data });
 const net = fetch.bind(globalThis), hosts = new Set(Object.values(PROVIDERS).filter((p) => p.baseUrl && !p.local).map((p) => new URL(p.baseUrl).host)), around = new Set<string>();
 globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const u = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.origin); if (!hosts.has(u.host)) return net(input, init);
+  const refused = () => Object.assign(new Error(`${u.host} does not answer web pages directly. Your key was not sent. You can allow the website to pass requests on, under AI.`), { name: 'NeedsRelay' });
   if (!around.has(u.host)) try { return await net(input, u.host === 'api.anthropic.com' ? { ...init, headers: { ...(init?.headers as any), 'anthropic-dangerous-direct-browser-access': 'true' } } : init); } catch (e) { if ((e as Error).name !== 'TypeError' || !navigator.onLine) throw e; around.add(u.host); }
+  if (!relayAllowed()) throw refused(); // a key passes through the website only when the learner has said so
   const h = new Headers(init?.headers); h.set('x-to', u.href); return net('/api/online/relay', { ...init, headers: h, redirect: 'follow' });
 };
 const online: Speaker = {
@@ -25,6 +27,7 @@ const online: Speaker = {
   async speak(voice, text, slower) { const r = await net('/api/online/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voice, text, slower }) }); if (!r.ok) throw new Error(`speech ${r.status}`); return Buffer.from(await r.arrayBuffer()); },
 };
 
+const relayAllowed = () => { const p = me(); return !!p && db.one("SELECT value FROM settings WHERE profile_id=? AND key='allowRelay'", p)?.value === 'true'; };
 let app: any, sync: Sync | null = null, place: Place | null = null, home: Home = { kind: 'browser' }, db: any, parts: any, sending = false, sendProblem: string | null = null, jar = '';
 const memory = (d: any): Memory => { let n = 0; return { base: () => (disk.names().includes('/agreed.db') ? disk.read('/agreed.db') : null), keep: (x) => { disk.drop('/agreed.db'); disk.write('/agreed.db', x); }, note: () => { const r = d.prepare("SELECT v FROM note WHERE k='agreed'").get(); return r ? JSON.parse(r.v) : { stamp: null, hash: null, id: null }; }, mark: (x: Note) => { d.prepare("INSERT OR REPLACE INTO note VALUES('agreed',?)").run(JSON.stringify(x)); },
   temp: (x) => { const file = `/temp-${n++}.db`; disk.drop(file); if (x) disk.write(file, x); return { file, read: () => disk.read(file), drop: () => disk.drop(file) }; } }; };
@@ -36,20 +39,20 @@ async function start(version: string) {
   const fsdb = (disks = new DatabaseSync('/files.db')); fsdb.exec('PRAGMA synchronous=NORMAL; CREATE TABLE IF NOT EXISTS note(k TEXT PRIMARY KEY, v TEXT NOT NULL)'); mount(fsdb, { '/app/package.json': JSON.stringify({ version }) });
   // pdf.js looks for its helper here instead of starting another worker.
   (globalThis as any).pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.mjs' as string).catch(() => undefined);
-  const [{ Db }, { Router }, { Study }, { Library }, { Jobs }, { LocalWhisper }, { Reminders }, { ProfileFolder }, { buildApp }, { SignIn }, { mkdirSync }] = await Promise.all([import('../../../server/db.ts'), import('../../../server/ai/router.ts'), import('../../../server/study.ts'), import('../../../server/library.ts'), import('../../../server/jobs.ts'), import('../../../server/voice.ts'), import('../../../server/tasks.ts'), import('../../../server/files.ts'), import('../../../server/app.ts'), import('../../../server/oauth.ts'), import('./shims/fs.ts')]);
+  const [{ Db }, { Router }, { Study }, { Library }, { Jobs }, { LocalWhisper }, { Reminders }, { ProfileFolder }, { buildApp }, { SignIn }, { mkdirSync }, { KeyShare }] = await Promise.all([import('../../../server/db.ts'), import('../../../server/ai/router.ts'), import('../../../server/study.ts'), import('../../../server/library.ts'), import('../../../server/jobs.ts'), import('../../../server/voice.ts'), import('../../../server/tasks.ts'), import('../../../server/files.ts'), import('../../../server/app.ts'), import('../../../server/oauth.ts'), import('./shims/fs.ts'), import('../../../server/key-share.ts')]);
   mkdirSync('/data/files', { recursive: true }); mkdirSync('/data/sounds', { recursive: true }); mkdirSync('/Profiles', { recursive: true });
   let master = await unlock<string>('master'); if (!master) { master = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'); await lock('master', master); }
   db = new Db('/questionnaire.db'); const router = new Router(db, Buffer.from(master, 'base64')), study = new Study(db, router), lib = new Library(db, '/QnA-Built-by-apps', '/data/files'), jobs = new Jobs(study, lib); lib.near = fetchFile;
   const voice = new LocalWhisper('/data/speech'), reminders = new Reminders(db, () => study.clock(), (title: string, body: string) => say('notice', { title, body })), folder = new ProfileFolder(db, lib, () => study.clock());
-  app = await buildApp({ db, router, study, lib, jobs, voice, reminders, folder, speaker: online, online: true, signIn: new SignIn('/none'), dataDir: '/data', webDir: '/none', port: 4780, sync: { get state() { return state(); }, now: () => all() } as any });
-  parts = { Db, lib, folder }; jar = (await unlock<string>('jar')) ?? ''; const had = await device.get<Home>('home'); if (had) settle(had); await quietly2(() => lib.migrate());
+  const keys = new KeyShare(db, router); app = await buildApp({ keys, db, router, study, lib, jobs, voice, reminders, folder, speaker: online, online: true, signIn: new SignIn('/none'), dataDir: '/data', webDir: '/none', port: 4780, sync: { get state() { return state(); }, now: () => all() } as any });
+  parts = { Db, lib, folder, keys }; jar = (await unlock<string>('jar')) ?? ''; const had = await device.get<Home>('home'); if (had) settle(had); await quietly2(() => lib.migrate());
   jobs.start(); lib.start(); reminders.start(); folder.start(); if (sync) { if (had) void all(); } setInterval(() => void all(), 20_000);
 }
 // The books' readable files are written again after every start and after changes from elsewhere. Whoever made the change has already sent them.
 async function quietly2(f: () => Promise<unknown>) { const before = new Set(files.dirty().map((x) => x.path)); await f(); for (const x of files.dirty()) if (!before.has(x.path)) files.sent(x.path, x.mtime); }
 function settle(h: Home) {
   home = h; place = h.kind === 'folder' ? new DeviceFolder(h.handle) : h.kind === 'onedrive' ? new OneDrive(h.id, h.name) : h.kind === 'google' ? new GoogleDrive(h.id, h.name) : null;
-  sync = place && new Sync(db, place, memory(disks), (f) => new parts.Db(f).close(), () => quietly(() => { for (const d of db.all('SELECT id FROM documents')) parts.lib.touch(d.id); parts.lib.flush(); }));
+  sync = place && new Sync(db, place, memory(disks), (f) => new parts.Db(f).close(), () => quietly(() => { for (const d of db.all('SELECT id FROM documents')) parts.lib.touch(d.id); parts.lib.flush(); parts.keys.matchAll(); }));
 }
 const state = () => ({ ...(sync?.state ?? { where: '', at: null, busy: false, problem: null, changed: 0 }), kind: home.kind, where: 'name' in home ? home.name : '', busy: !!sync?.state.busy || sending, problem: sync?.state.problem ?? sendProblem, waiting: files.dirty().length + files.gone().length });
 

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 29 December 2026. Version 20261229.2.0 (yyyymmdd.main.minor), local only. The web version is ready but not published.
+Last updated: 29 December 2026. Version 20261229.2.2 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
 
 ## Done
 | Area | What works |

@@ -2,6 +2,16 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261229.2.2
+- The guide now speaks with the narrator of Suprasuta Audiobook Studio (Kokoro), on your own device. Heart, the warm studio voice, is the usual one, with 27 others. The fixed guidance is recorded in studio quality and needs no download; your own sentence and affirmations need the voice once (92 MB, or 325 MB in the Windows app for full quality). Microsoft's online voices remain only for affirmations in other languages, and only if you choose one.
+- AI keys on your other devices: locked with a random code before they enter the shared folder, and opened on the other device by typing that code once. Neither the keys nor the code can be read in OneDrive.
+- AI keys belong to the computer, not to one learning folder. Choosing another folder brings them along.
+- Old database backups in the shared folder lose the locked keys they held, and the lock that belonged to them is removed.
+- Web version: keys go straight to the AI services. Requests pass through the website only if you allow it, which only Cloudflare and NVIDIA need.
+- Speech models and spoken sentences moved out of the learning folder, so they no longer fill the cloud drive.
+- Fixed: the welcome screen warned against OneDrive, although this is now how devices share.
+- Database version 9 adds two small tables. Every device needs this version once one of them has it.
+
 ## 20261229.2.1
 - Web version: when choosing a folder in OneDrive or Google Drive, it says which account is signed in and lets you use another. If no learning is found, it says what to check instead of urging you to make a new folder.
 
