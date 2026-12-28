@@ -5,7 +5,7 @@ The web version is the same app, with its server running inside the browser. The
 ## 1. Vercel
 1. In Vercel, open the project linked to the GitHub repository. Everything it needs is in `vercel.json`, so there is nothing to choose.
 2. After the first push, Vercel builds it and shows an address such as `https://suprasuta-questionnaire.vercel.app`.
-3. The sign-ins below need that exact address. If you later add your own address, add it in both places too.
+3. The sign-ins below need that exact address. The current one is https://questionnaire.suprasuta.in/. If you later add your own address, add it in both places too.
 
 ## 2. OneDrive (recommended for phone and computer together)
 1. Open https://entra.microsoft.com, then App registrations, then New registration.

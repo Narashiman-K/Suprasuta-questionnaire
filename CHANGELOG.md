@@ -2,6 +2,9 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261229.2.1
+- Web version: when choosing a folder in OneDrive or Google Drive, it says which account is signed in and lets you use another. If no learning is found, it says what to check instead of urging you to make a new folder.
+
 ## 20261229.2.0
 - Web version: the same app in a browser, on a computer or a phone, with no server of ours holding anything. On the first visit it asks for agreement, where the learning is or should be kept, and for reminders. It can be put on a phone's home screen and opens without internet.
 - One learning on every device. It can live in a folder on the device, in OneDrive or in Google Drive. Existing profiles, books and answers appear as they are. Each device has its own working copy and exchanges changes; nothing is overwritten.

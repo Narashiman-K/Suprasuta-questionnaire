@@ -1,6 +1,6 @@
 {
   "name": "suprasuta-questionnaire",
-  "version": "20261229.2.0",
+  "version": "20261229.2.1",
   "private": true,
   "type": "module",
   "description": "Turns books and documents into evidence of understanding and retention.",
