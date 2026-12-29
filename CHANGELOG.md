@@ -2,6 +2,10 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261229.2.3
+- Gaze: affirmations are spoken in the normal voice, quietly and a little deeper, instead of being whispered.
+- A test stops the release if an AI key, a database, a key lock or a book is ever among the published files or in the built web pages.
+
 ## 20261229.2.2
 - The guide now speaks with the narrator of Suprasuta Audiobook Studio (Kokoro), on your own device. Heart, the warm studio voice, is the usual one, with 27 others. The fixed guidance is recorded in studio quality and needs no download; your own sentence and affirmations need the voice once (92 MB, or 325 MB in the Windows app for full quality). Microsoft's online voices remain only for affirmations in other languages, and only if you choose one.
 - AI keys on your other devices: locked with a random code before they enter the shared folder, and opened on the other device by typing that code once. Neither the keys nor the code can be read in OneDrive.
