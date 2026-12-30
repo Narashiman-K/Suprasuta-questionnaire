@@ -81,6 +81,14 @@ const MIGRATIONS: string[] = [
   CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE, style TEXT NOT NULL, title TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', situation TEXT NOT NULL, facts TEXT NOT NULL DEFAULT '[]', by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS case_questions(case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE, question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE, idx INTEGER NOT NULL, PRIMARY KEY(case_id, question_id));
   CREATE INDEX IF NOT EXISTS cases_doc ON cases(document_id);`,
+  // 11: mock exams: the objectives a person pasted, the ideas that belong to them, and every exam taken (see exams.ts)
+  `CREATE TABLE IF NOT EXISTS exams(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, name TEXT NOT NULL, day TEXT, minutes INTEGER NOT NULL DEFAULT 60, questions INTEGER NOT NULL DEFAULT 30, matched INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS exam_books(exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE, document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE, PRIMARY KEY(exam_id, document_id));
+  CREATE TABLE IF NOT EXISTS objectives(id TEXT PRIMARY KEY, exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE, idx INTEGER NOT NULL, section TEXT NOT NULL DEFAULT '', weight REAL, text TEXT NOT NULL, details TEXT NOT NULL DEFAULT '[]', fixed INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS objective_ideas(objective_id TEXT NOT NULL REFERENCES objectives(id) ON DELETE CASCADE, concept_id TEXT NOT NULL REFERENCES concepts(id) ON DELETE CASCADE, by TEXT NOT NULL, PRIMARY KEY(objective_id, concept_id));
+  CREATE TABLE IF NOT EXISTS papers(id TEXT PRIMARY KEY, exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE, minutes INTEGER NOT NULL, used REAL NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'open', started_at TEXT NOT NULL, ended_at TEXT);
+  CREATE TABLE IF NOT EXISTS paper_questions(paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE, question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE, idx INTEGER NOT NULL, objective TEXT NOT NULL, section TEXT NOT NULL DEFAULT '', answer TEXT NOT NULL DEFAULT '', choices TEXT, felt INTEGER, flagged INTEGER NOT NULL DEFAULT 0, attempt_id TEXT, PRIMARY KEY(paper_id, question_id));
+  CREATE INDEX IF NOT EXISTS objectives_exam ON objectives(exam_id); CREATE INDEX IF NOT EXISTS papers_exam ON papers(exam_id);`,
 ];
 
 export const SCHEMA = MIGRATIONS.length;

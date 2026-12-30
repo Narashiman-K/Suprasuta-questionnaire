@@ -50,6 +50,16 @@ export class FakeAi {
       questions: Array.from({ length: n }, (_, i) => { const c = ideas[i % ideas.length], kind = exam ? (i === 1 ? 'many' : 'one') : talk ? 'open' : i % 2 ? 'open' : 'one', k = kind === 'many' ? 5 : 4;
         return { concept: c.id, kind, question: `${['What should Meera do first', 'Which steps fit here', 'What would you tell the owner', 'What could go wrong in the rainy season', 'How would you begin on Monday'][i]}?`, answer: `${c.text}, which fits here.`, points: [c.text], hint: 'Think about the rain.', options: kind === 'open' ? [] : Array.from({ length: k }, (_, j) => ({ text: `Plan ${'ABCDE'[j]} for the shops`, correct: kind === 'many' ? j < 2 : j === 0, why: `Because of reason ${j}.` })) }; }) };
   }
+  /** Matches an objective to the ideas that share its first word. */
+  objectives(user: string) { const ideas = [...user.matchAll(/^(C\d+): (.*)$/gm)].map((m) => ({ id: m[1], full: m[0], t: m[2].toLowerCase() })); return { matches: [...user.matchAll(/^(O\d+): (?:[^:\n]*: )?(.*)$/gm)].map((m) => ({ objective: m[1] === 'O1' ? m[0] : m[1], needs: 'to know it', ideas: ideas.filter((i) => i.t.includes(m[2].toLowerCase().split(' ').at(-1)!)).map((i, n) => (n % 2 ? i.id : i.full)) })) }; }
+  /** One exam question for each idea; the second one has two right answers. */
+  exam(user: string) {
+    return { questions: [...user.matchAll(/<concept id="(C\d+)">\nIdea: ([^\n]*)/g)].map((m, i) => { const idea = m[2].split(' ').slice(0, 14).join(' '), many = i === 1, n = (user.match(/^- /gm) ?? []).length;
+      return { concept: m[1], kind: many ? 'many' : 'one', question: `${['Ravi', 'Meera', 'Imran', 'Lakshmi'][i % 4]} ${'plans tests builds checks moves'.split(' ')[n % 5]} something new with ${idea.split(' ').slice(0, 3).join(' ')} in room ${'pqrstuv'[n % 7]}. What fits best?`, answer: `${idea}, because that is how it works.`, points: [idea], hint: 'Think of the limit.', options: Array.from({ length: many ? 5 : 4 }, (_, j) => ({ text: `Way ${'ABCDE'[j]} for this team`, correct: many ? j < 2 : j === 0, why: `Because of reason ${j}.` })) }; }) };
+  }
+  /** The second look at choices: agrees with the letters its own questions use, unless a question holds the word in `tricky`. */
+  tricky = '';
+  proof(user: string) { return { questions: [...user.matchAll(/<question id="(Q\d+)">([\s\S]*?)<\/question>/g)].map((m) => { const o = [...m[2].matchAll(/^([A-H]): (.*)$/gm)], odd = !!this.tricky && m[2].includes(this.tricky), l = (t: string) => /\b([A-E])\b for/.exec(t)?.[1] ?? ''; return { id: m[1], choices: o.map((x) => ({ choice: x[1], reason: 'because', verdict: l(x[2]) === 'A' || (l(x[2]) === 'B' && (o.length === 5 || odd)) ? 'right' : 'wrong' })) }; }) }; }
   options() { return { options: [1, 2, 3, 4].map((n) => ({ text: `Choice ${n}`, correct: n === 2, why: 'w' })) }; }
 }
 export class FakeVoice extends LocalWhisper { heard = 0; override ready() { return true; } override async transcribe() { this.heard++; return 'You run it on machines that you own and manage it from the cloud.'; } }

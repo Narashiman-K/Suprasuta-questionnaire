@@ -8,7 +8,7 @@ import { similar } from './learn/text.ts';
 import type { Marking, Option } from './learn/types.ts';
 
 export class NotFound extends Error {}
-export type Pick = { doc?: string; difficulty: Difficulty; scope: 'new' | 'review' | 'gaps' | 'concept' | 'again'; concept?: string; which?: Which; exclude: string[] };
+export type Pick = { doc?: string; difficulty: Difficulty; scope: 'new' | 'review' | 'gaps' | 'concept' | 'again'; concept?: string; /** Only these ideas, for practising one objective of an exam. */ among?: string[]; which?: Which; exclude: string[] };
 export type Which = 'all' | 'hard' | 'unanswered' | 'bookmarked';
 
 export class Study {
@@ -55,7 +55,7 @@ export class Study {
 
   concepts(profile: string, doc: string) {
     const st = this.states(profile, doc);
-    const qs = new Map(this.db.all("SELECT concept_id, count(*) n FROM questions WHERE document_id=? AND status='active' AND origin NOT IN ('teach','case') GROUP BY concept_id", doc).map((r) => [r.concept_id, r.n]));
+    const qs = new Map(this.db.all("SELECT concept_id, count(*) n FROM questions WHERE document_id=? AND status='active' AND origin NOT IN ('teach','case','exam') GROUP BY concept_id", doc).map((r) => [r.concept_id, r.n]));
     const miss = this.db.all('SELECT m.* FROM misconceptions m JOIN concepts c ON c.id=m.concept_id WHERE c.document_id=? AND m.resolved=0', doc);
     return this.db.all('SELECT c.*, s.due FROM concepts c LEFT JOIN schedule s ON s.concept_id=c.id WHERE c.document_id=? ORDER BY c.idx', doc).map((c) => ({ id: c.id, name: c.name, statement: c.statement, kind: c.kind, importance: c.importance, page: c.page, origin: c.origin, flag: c.flag, flagNote: c.flag_note, due: c.due, questions: qs.get(c.id) ?? 0, beliefs: miss.filter((m) => m.concept_id === c.id).map((m) => ({ id: m.id, belief: m.belief, times: m.times })), mastery: st.get(c.id)! }));
   }
@@ -81,7 +81,7 @@ export class Study {
   savedSet(profile: string, doc: string | undefined, which: Which = 'all', levels: number[] | null = null): Row[] {
     const rows = this.db.all(`SELECT q.*, c.idx cidx, d.created_at dat, (SELECT max(at) FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id) last,
       (SELECT category FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id ORDER BY at DESC LIMIT 1) cat, (SELECT revealed FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id ORDER BY at DESC LIMIT 1) seen
-      FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE d.profile_id=? ${doc ? 'AND d.id=?' : ''} AND q.status='active' AND q.origin NOT IN ('tutor','teach','case')`, ...(doc ? [profile, doc] : [profile]));
+      FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE d.profile_id=? ${doc ? 'AND d.id=?' : ''} AND q.status='active' AND q.origin NOT IN ('tutor','teach','case','exam')`, ...(doc ? [profile, doc] : [profile]));
     return rows.filter((q) => (!levels || levels.includes(q.level)) && (which === 'all' || (which === 'bookmarked' ? q.bookmarked : which === 'unanswered' ? !q.last : q.last && (q.seen || !GOOD.has(q.cat)))));
   }
   #again(profile: string, o: Pick) {
@@ -97,7 +97,7 @@ export class Study {
     if (o.scope === 'again') return this.#again(profile, o);
     const st = this.states(profile, o.doc), nowIso = new Date(this.clock()).toISOString();
     let cs = this.db.all(`SELECT c.id, c.document_id, c.idx, c.importance, d.coverage_mode, s.due FROM concepts c JOIN documents d ON d.id=c.document_id LEFT JOIN schedule s ON s.concept_id=c.id WHERE d.profile_id=? ${o.doc ? 'AND d.id=?' : ''} ORDER BY d.created_at, c.idx`, ...(o.doc ? [profile, o.doc] : [profile]));
-    if (o.scope === 'concept') cs = cs.filter((c) => c.id === o.concept);
+    if (o.scope === 'concept') { const only = new Set(o.among ?? [o.concept]); cs = cs.filter((c) => only.has(c.id)); }
     if (o.scope === 'review') cs = cs.filter((c) => c.due && c.due <= nowIso).sort((a, b) => a.due.localeCompare(b.due));
     if (o.scope === 'gaps') cs = cs.filter((c) => { const m = st.get(c.id)!; return m.attempts && m.depth < 3 || m.state === 'revise'; });
     if (o.scope === 'new') cs = cs.filter((c) => c.coverage_mode === 'exhaustive' || c.importance > 1);
@@ -120,7 +120,7 @@ export class Study {
     const need: { doc: string; id: string; levels: number[] }[] = [];
     let pick: Row | null = null;
     for (const w of wanted) {
-      const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' AND origin NOT IN ('teach','case') ORDER BY level, created_at", w.c.id); // a teaching conversation and a scenario have their own places
+      const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' AND origin NOT IN ('teach','case','exam') ORDER BY level, created_at", w.c.id); // a teaching conversation and a scenario have their own places
       const missing = w.levels.filter((l) => !qs.some((q) => q.level === l));
       if (missing.length && need.length < 6) need.push({ doc: w.c.document_id, id: w.c.id, levels: missing });
       if (pick) { if (need.length >= 6) break; continue; }

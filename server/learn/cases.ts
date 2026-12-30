@@ -1,5 +1,6 @@
 // Scenarios: one realistic situation with several questions that need the ideas of the book to answer.
 // The AI may invent the people and the place. What is right must come from the book, and the code below checks that.
+import { unfair } from './proof.ts';
 import { z } from 'zod';
 import type { AiMode, Router } from '../ai/router.ts';
 import type { Target } from './questions.ts';
@@ -63,6 +64,8 @@ export async function writeCase(router: Router, profile: string, mode: AiMode, s
       const t = targets[Number(q.concept.slice(1)) - 1], c = checkCaseQuestion(q, targets.map((x) => `${x.name} ${x.statement} ${x.source}`).join(' '), told, good.map((g) => g.q.prompt));
       if (typeof c === 'string') { refused.push(c); if (process.env.SQ_DEBUG) console.log(`REFUSED (${c}) ${q.question}`); } else good.push({ conceptId: t.id, q: c });
     }
+    // The second look: could another choice be defended too?
+    const look = good.filter((g) => g.q.options), said = await unfair(router, profile, mode, look.map((g) => ({ question: g.q.prompt, situation: told, source: targets.find((t) => t.id === g.conceptId)?.source ?? '', options: g.q.options! }))); look.forEach((g, i) => { if (said[i]) { refused.push(said[i]!); good.splice(good.indexOf(g), 1); if (process.env.SQ_DEBUG) console.log(`UNFAIR (${said[i]}) ${g.q.prompt}`); } });
     const made: Case = { title: v.title.trim(), role: v.role.trim(), situation: v.situation.trim(), facts, questions: good, by: r.by, switched: r.switched };
     if (good.length > (best?.questions.length ?? 0)) best = made; if (good.length >= count) break;
   }

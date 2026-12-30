@@ -61,6 +61,15 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 - The AI may invent people and places, never what is right: each expected point is compared with the book and with the situation. A right choice that is much longer than the wrong ones is refused, because length gives it away.
 - Writing goes on in the background. After 20 seconds the server answers "still writing" and the page asks again, because a private AI can need longer than a browser waits.
 
+## Mock exams
+- `server/learn/exam.ts` holds the rules without a database: reading a pasted outline (`readOutline`), time and number of questions (`readTerms`), weights, joining ideas (`byWords`, `matchIdeas`), putting an exam together (`divide`, `compose`), the result (`verdict`) and readiness (`standing`, `readiness`). `server/exams.ts` keeps everything in `exams`, `exam_books`, `objectives`, `objective_ideas`, `papers` and `paper_questions`.
+- The AI only suggests which ideas belong to an objective. Without an AI, shared rare words decide. What the person chose (`by` = `me`) is never changed by the app.
+- An objective without an idea is a gap. The app never writes a question for it, because nothing in the book could prove the answer.
+- Exam questions have the origin `exam` and never appear in ordinary study. They pass the same checks as scenario questions.
+- `server/learn/proof.ts` is the second look, also used by scenarios: the AI judges every choice without the key, private models one question at a time. A question is kept only when the verdicts equal the key. `bare` cuts explanations out of the choices first.
+- The clock counts only while the window reports at least every 45 seconds, so a crash or a closed laptop does not eat the time. Marking goes on in the background and is taken up again after a restart.
+- Unanswered questions count as wrong in the result, but they are no evidence about mastery.
+
 ## Admin control
 - `shared/features.ts` is the one list of features, audiences, and the addresses that belong to them. A test fails when an address of the server has no feature and is not on the short list that always works.
 - `server/admin.ts`: `Access` answers "may this person use this?" for each request, for reminders, and inside the AI router for cloud AI. The screens only hide what the server refuses.

@@ -1,3 +1,4 @@
+import { ExamCard } from './exams.tsx';
 import { HabitsCard } from './habits.tsx';
 import { TodayCard } from './todo.tsx';
 import { AgreementCard } from './agree.tsx';
@@ -33,7 +34,7 @@ export function Home({ o, name }: { o: any; name: string }) {
   const doc = d.documents.find((x: any) => x.summary.coverage.concepts), busy = d.documents.flatMap((x: any) => x.jobs);
   return <><header className="head"><div><h1>Hello, {name}</h1><p>{!can('learn') ? 'A good moment for something small.' : d.due.length ? `${d.due.length} concept${d.due.length > 1 ? 's are' : ' is'} ready to be checked from memory.` : doc ? 'Nothing is due. A good time to learn something new.' : 'Add something you want to understand.'}</p></div><div className="row" hidden={!can('learn')}>{d.due.length > 0 && <button className="btn main" onClick={() => go('study/all/review')}>Revise {d.due.length}</button>}{doc ? <button className={`btn ${d.due.length ? '' : 'main'}`} onClick={() => go(`study/${doc.id}/new`)}>Continue learning</button> : <button className="btn main" onClick={() => go('library')}>Add a document</button>}{doc && can('teach') && <button className="btn" onClick={() => go('teach')}>Teach it back</button>}{doc && can('cases') && <button className="btn" onClick={() => go('cases')}>Try a scenario</button>}</div></header>
     <div className="stack">{known && <section className="card violet"><div className="row between"><div className="grow"><span className="name">Carry on where you left off</span><div className="faint">{last.title}{last.title ? ', ' : ''}{last.answered} answered, {new Date(last.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div></div><div className="row"><button className="btn small main" onClick={() => carryOn(last)}>Carry on</button><button className="btn small" onClick={() => { void forget('session'); setLast(null); }}>Dismiss</button></div></div></section>}{can('learn') && !d.ai && !d.ollama && <div className="note">No AI is connected, so the built-in engine is in use. It can test recall but cannot judge understanding. <button className="btn link" onClick={() => go('ai')}>Connect a free AI</button></div>}
-      {can('habits') && <HabitsCard />}{can('todo') && <TodayCard />}{can('learn') && <Measures s={d.summary} />}
+      {can('exams') && <ExamCard />}{can('habits') && <HabitsCard />}{can('todo') && <TodayCard />}{can('learn') && <Measures s={d.summary} />}
       {can('learn') && busy.length > 0 && <section className="card violet"><h2>Working in the background</h2><Jobs jobs={busy} reload={o.load} /></section>}
       {can('learn') && d.gaps.weak.length > 0 && <section className="card red"><h2>Worth another look</h2><ConceptList items={d.gaps.weak.slice(0, 5)} /></section>}</div></>;
 }

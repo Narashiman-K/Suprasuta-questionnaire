@@ -54,6 +54,7 @@ Questions made from your own PDF, Word, EPUB, Markdown and text files
 Eight levels of question, from recall to real situations
 Answer in your own words, by voice, or by choosing
 Scenarios for exams, interviews and work
+Timed mock exams from the official objectives of your exam
 Marking idea by idea, with misunderstandings pointed out
 Revision timed to when you are about to forget
 Coverage, performance and mastery shown separately

@@ -2,6 +2,17 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261230.6.0
+- Mock exams. Paste the official objectives of your exam. The app reads the parts, their percentages, the exam time and the number of questions, and asks only for what the text does not say. You can correct everything.
+- Somebody who chooses "Pass a certificate exam" at the first start is asked for the exam at once, and can also do it later.
+- Every objective shows the ideas of your books that explain it, or says "Not in your material". You can choose the ideas yourself. When more pages are read, the app looks again.
+- A timed exam: choose the number of questions, the minutes and the kind. Every answer is saved at once, so a closed window loses nothing. Mark questions for later, take a break, and see everything before you hand in. When the time is up it hands itself in.
+- The result shows each objective, where you felt sure and were wrong, where you only guessed, and what to do next. Weak objectives can be practised directly or put into the to-do list.
+- A second look at every new exam question and scenario question with choices: the AI answers it without knowing the key. If another choice could be defended as well, the question is thrown away and written again.
+- Readiness over weeks keeps "right so far" apart from "still known after a week". It never promises that you will pass.
+- An administrator can switch mock exams off like any other part (21 parts now).
+- The database has a new version (11). Update every device that shares a learning folder at the same time.
+
 ## 20261230.5.0
 - First start: the app asks what you are here for. You can choose several of six purposes and then see only what helps. It can be changed in Settings, and nothing is deleted. An administrator's choice always comes first.
 - A short lesson of our own, "How to remember what you learn", with questions and a scenario. A new person can try everything within minutes, without a book, an AI key or a download.

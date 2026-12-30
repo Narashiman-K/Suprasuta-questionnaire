@@ -29,6 +29,7 @@ import { teachRoutes } from './teach.ts';
 import { caseRoutes } from './cases.ts';
 import { PURPOSES } from '../shared/features.ts';
 import { welcomeRoutes } from './welcome.ts';
+import { examRoutes, ideasFor } from './exams.ts';
 import { Access, adminRoutes, off } from './admin.ts';
 import { Reminders, taskRoutes } from './tasks.ts';
 import { soundRoutes } from './sounds.ts';
@@ -165,7 +166,7 @@ export async function buildApp(d: Deps) {
     const p = req.profile, t = (s: string) => db.all(s, p);
     reply.header('content-disposition', 'attachment; filename="suprasuta-questionnaire-export.json"');
     return { exported: now(), note: 'API keys and passwords are never exported.', profile: db.one('SELECT name, created_at FROM profiles WHERE id=?', p), settings: t('SELECT key, value FROM settings WHERE profile_id=?'), documents: t('SELECT id, title, kind, pages, created_at FROM documents WHERE profile_id=?'),
-      concepts: t('SELECT c.* FROM concepts c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), questions: t('SELECT q.* FROM questions q JOIN documents d ON d.id=q.document_id WHERE d.profile_id=?'), cases: t('SELECT c.*, (SELECT json_group_array(question_id) FROM case_questions x WHERE x.case_id=c.id) questions FROM cases c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), attempts: t('SELECT * FROM attempts WHERE profile_id=?'), focus: t('SELECT * FROM focus WHERE profile_id=?'), drills: t('SELECT * FROM drills WHERE profile_id=?'), brain: t('SELECT * FROM brain WHERE profile_id=?'), taskLists: t('SELECT * FROM task_lists WHERE profile_id=?'), tasks: t('SELECT * FROM tasks WHERE profile_id=?'), habits: t('SELECT * FROM habits WHERE profile_id=?'), habitLog: t('SELECT l.* FROM habit_log l JOIN habits h ON h.id=l.habit_id WHERE h.profile_id=?'), changes: t('SELECT * FROM changes WHERE profile_id=?'), days: t('SELECT * FROM days WHERE profile_id=?'),
+      concepts: t('SELECT c.* FROM concepts c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), questions: t('SELECT q.* FROM questions q JOIN documents d ON d.id=q.document_id WHERE d.profile_id=?'), cases: t('SELECT c.*, (SELECT json_group_array(question_id) FROM case_questions x WHERE x.case_id=c.id) questions FROM cases c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), attempts: t('SELECT * FROM attempts WHERE profile_id=?'), exams: t('SELECT * FROM exams WHERE profile_id=?'), examObjectives: t('SELECT o.*, (SELECT json_group_array(concept_id) FROM objective_ideas x WHERE x.objective_id=o.id) ideas FROM objectives o JOIN exams e ON e.id=o.exam_id WHERE e.profile_id=?'), mockExams: t('SELECT x.* FROM papers x JOIN exams e ON e.id=x.exam_id WHERE e.profile_id=?'), mockExamAnswers: t('SELECT y.* FROM paper_questions y JOIN papers x ON x.id=y.paper_id JOIN exams e ON e.id=x.exam_id WHERE e.profile_id=?'), focus: t('SELECT * FROM focus WHERE profile_id=?'), drills: t('SELECT * FROM drills WHERE profile_id=?'), brain: t('SELECT * FROM brain WHERE profile_id=?'), taskLists: t('SELECT * FROM task_lists WHERE profile_id=?'), tasks: t('SELECT * FROM tasks WHERE profile_id=?'), habits: t('SELECT * FROM habits WHERE profile_id=?'), habitLog: t('SELECT l.* FROM habit_log l JOIN habits h ON h.id=l.habit_id WHERE h.profile_id=?'), changes: t('SELECT * FROM changes WHERE profile_id=?'), days: t('SELECT * FROM days WHERE profile_id=?'),
       schedule: t('SELECT s.concept_id, s.due FROM schedule s JOIN concepts c ON c.id=s.concept_id JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), misconceptions: t('SELECT m.* FROM misconceptions m JOIN concepts c ON c.id=m.concept_id JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?') };
   });
 
@@ -335,9 +336,10 @@ export async function buildApp(d: Deps) {
 
   // ---------- studying
   app.post('/api/study/next', async (req) => {
-    const b = z.object({ doc: z.string().optional(), difficulty: z.enum(DIFFICULTIES as any), scope: z.enum(['new', 'review', 'gaps', 'concept', 'again']), which: z.enum(['all', 'hard', 'unanswered', 'bookmarked']).optional(), concept: z.string().optional(), exclude: z.array(z.string()).max(20_000).default([]) }).parse(req.body) as any;
+    const b = z.object({ doc: z.string().optional(), difficulty: z.enum(DIFFICULTIES as any), scope: z.enum(['new', 'review', 'gaps', 'concept', 'again']), which: z.enum(['all', 'hard', 'unanswered', 'bookmarked']).optional(), concept: z.string().optional(), objective: z.string().max(60).optional(), exclude: z.array(z.string()).max(20_000).default([]) }).parse(req.body) as any;
     if (b.doc) { study.ownDoc(req.profile, b.doc); if (b.scope !== 'again') jobs.continueIfReady(req.profile, b.doc); }
     if (b.concept) study.ownConcept(req.profile, b.concept);
+    if (b.objective) b.among = ideasFor(study, req.profile, b.objective);
     const r = study.next(req.profile, b);
     if (r.need) jobs.wantQuestions(r.need.doc, r.need.concepts, r.need.levels);
     const work = db.one(`SELECT j.state, j.message FROM jobs j JOIN documents d ON d.id=j.document_id WHERE d.profile_id=? ${b.doc ? 'AND d.id=?' : ''} AND j.state IN ('queued','running','waiting') ORDER BY CASE j.state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END LIMIT 1`, ...(b.doc ? [req.profile, b.doc] : [req.profile]));
@@ -374,6 +376,11 @@ export async function buildApp(d: Deps) {
     return after(req, db.one('SELECT q.*, c.flag, c.flag_note, d.edition_choice FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE q.id=?', q.id)!, m, id);
   });
   teachRoutes(app, { study, router, jobs, lib, after }); caseRoutes(app, { study, router, jobs, lib }); welcomeRoutes(app, { study, lib, files });
+  examRoutes(app, { study, router, lib, grade: async (profile, q, a) => {
+    const o: Option[] | null = q.options ? JSON.parse(q.options) : null, want = o?.filter((x) => x.correct).length ?? 0, mine = a.choices ?? [];
+    const marking = a.mode === 'mcq' && o ? (want > 1 ? markChoices(o, mine) : markChoice(o, mine[0])) : await markWritten(router, profile, q.ai_mode, { prompt: study.asked(q), reference: q.reference, points: JSON.parse(q.points), level: q.level, source: study.sourceText(q.concept_id), answer: a.answer, weights: study.weights(profile) }, { useAi: await study.useAi(profile, q.ai_mode) });
+    lib.touch(q.document_id); return { attempt: study.record(profile, q, { mode: a.mode, answer: a.mode === 'mcq' && o ? [...mine].sort().map((i) => o[i].text).join('; ') : a.answer, felt: a.felt, hints: 0, revealed: false }, marking), marking };
+  } });
   adminRoutes(app, { db, access, clock: () => study.clock(), who });
   const ownAttempt = (req: FastifyRequest) => { const a = db.one('SELECT * FROM attempts WHERE id=? AND profile_id=?', (req.params as any).id, req.profile); if (!a) throw new NotFound('Answer not found.'); return a; };
   // A second examiner, from a different provider when there is one, marks again without being told the first mark. A dispute can never lower a mark.
@@ -414,7 +421,7 @@ export async function buildApp(d: Deps) {
   // "This question is wrong" or "write a different one": the old question is retired, never deleted, so the history stays honest.
   app.post('/api/questions/:id/replace', async (req) => {
     const q = own(req), b = z.object({ reason: z.string().max(500).default('') }).parse(req.body), c = db.one('SELECT * FROM concepts WHERE id=?', q.concept_id)!;
-    if (q.origin === 'case') throw new Bad('This question belongs to a scenario. Write a new scenario instead.');
+    if (q.origin === 'case' || q.origin === 'exam') throw new Bad('This question belongs to a scenario. Write a new scenario instead.');
     const existing = db.all('SELECT prompt FROM questions WHERE concept_id=?', c.id).map((r) => r.prompt), useAi = q.ai_mode !== 'builtin' && await study.useAi(req.profile, q.ai_mode);
     if (!useAi) throw new Bad('Writing a different question needs an AI. You can edit this one or switch it off instead.');
     const r = await writeQuestions(router, req.profile, q.ai_mode, [{ id: c.id, name: c.name, statement: c.statement, source: study.sourceText(c.id), levels: [q.level] }], existing, [], true);

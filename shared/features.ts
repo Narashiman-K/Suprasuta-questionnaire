@@ -8,6 +8,7 @@ export const FEATURES: Feature[] = [
   { id: 'learn', group: 'learn', name: 'Books, questions and revision', about: 'The library, studying, revision and knowledge gaps.' },
   { id: 'upload', group: 'learn', name: 'Adding books and notes', about: 'Add files or paste text. Without it, people study only what is already in their library.', needs: ['learn'] },
   { id: 'cases', group: 'learn', name: 'Scenarios', about: 'A realistic situation with several questions, for exams, interviews and work.', needs: ['learn'] },
+  { id: 'exams', group: 'learn', name: 'Mock exams', about: 'The objectives of an exam, a timed mock exam, and how ready somebody is.', needs: ['learn'] },
   { id: 'teach', group: 'learn', name: 'Teach it back', about: 'Explain an idea to a beginner who asks back.', needs: ['learn'] },
   { id: 'voice', group: 'learn', name: 'Answering by voice', about: 'Speak an answer instead of writing it.', needs: ['learn'] },
   { id: 'edit', group: 'learn', name: 'Changing questions', about: 'Edit, replace or switch off a question. Bookmarks always work.', needs: ['learn'] },
@@ -30,14 +31,14 @@ const ids = FEATURES.map((f) => f.id), byId = new Map(FEATURES.map((f) => [f.id,
 
 /** Ready-made sets. A starting point that can be changed feature by feature, never a judgement about a person. */
 export type Audience = { id: string; name: string; about: string; on: string[] };
-const STUDY = ['learn', 'upload', 'cases', 'teach', 'voice', 'edit', 'dispute', 'cloud', 'keys', 'keyshare', 'join', 'export'];
+const STUDY = ['learn', 'upload', 'cases', 'exams', 'teach', 'voice', 'edit', 'dispute', 'cloud', 'keys', 'keyshare', 'join', 'export'];
 export const AUDIENCES: Audience[] = [
   { id: 'everything', name: 'Everything', about: 'All parts of the app.', on: ids },
   { id: 'certificate', name: 'Certificate exams', about: 'For people preparing for a professional certificate.', on: [...STUDY, 'focus', 'todo', 'progress', 'files'] },
   { id: 'interview', name: 'Interviews and new skills', about: 'For people between jobs or changing direction.', on: [...STUDY, 'focus', 'todo', 'habits', 'progress'] },
   { id: 'student', name: 'Students', about: 'For college and university students with exams and seminars.', on: ids.filter((i) => i !== 'sharing') },
   { id: 'teacher', name: 'Teachers and speakers', about: 'For preparing a class or a talk and the questions that will follow.', on: [...STUDY, 'todo', 'sharing', 'progress', 'files'] },
-  { id: 'company', name: 'Company staff', about: 'Learning only. People still add their own material until company books arrive.', on: ['learn', 'upload', 'cases', 'teach', 'voice', 'dispute', 'cloud', 'keys', 'progress'] },
+  { id: 'company', name: 'Company staff', about: 'Learning only. People still add their own material until company books arrive.', on: ['learn', 'upload', 'cases', 'exams', 'teach', 'voice', 'dispute', 'cloud', 'keys', 'progress'] },
   { id: 'mind', name: 'Focus and brain training', about: 'No books at all: focus, exercises, puzzles, habits and tasks.', on: ['focus', 'brain', 'puzzles', 'todo', 'habits', 'progress', 'join', 'export'] },
 ];
 export const USUAL = 'everything';
@@ -69,9 +70,10 @@ export function resolve(everybody: Policy, person: Policy = {}, mine: string[] =
 
 /** Which addresses belong to which feature. `any` means one of them is enough; otherwise every matching rule must allow it. */
 const RULES: { at: RegExp; any: string[] }[] = [
-  { at: /^\w+ \/api\/(documents|saved|practise|study|questions|concepts|attempts|place|cases|teach)\b/, any: ['learn'] },
+  { at: /^\w+ \/api\/(documents|saved|practise|study|questions|concepts|attempts|place|cases|exams|teach)\b/, any: ['learn'] },
   { at: /^POST \/api\/(documents(\/text)?|saved\/open)$/, any: ['upload'] },
   { at: /^\w+ \/api\/cases\b/, any: ['cases'] },
+  { at: /^\w+ \/api\/exams\b/, any: ['exams'] },
   { at: /^\w+ \/api\/teach\b/, any: ['teach'] },
   { at: /^POST \/api\/questions\/[^/]+\/hear$|^\w+ \/api\/voice\/models\b/, any: ['voice'] },
   { at: /^POST \/api\/questions\/[^/]+\/replace$/, any: ['edit'] },
