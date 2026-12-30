@@ -73,6 +73,14 @@ const MIGRATIONS: string[] = [
   // 9: AI keys on more devices: locked for the shared file, and this device's own copy of the code (see key-share.ts)
   `CREATE TABLE IF NOT EXISTS key_box(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, blob TEXT NOT NULL, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS key_here(profile_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE, code TEXT NOT NULL, known TEXT NOT NULL DEFAULT '{}');`,
+  // 10: the Admin Control Centre (see admin.ts), and scenarios with their questions (see cases.ts)
+  `CREATE TABLE IF NOT EXISTS admins(id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, pass_hash TEXT NOT NULL, code_hash TEXT NOT NULL, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS policy(key TEXT PRIMARY KEY, value TEXT NOT NULL, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS policy_person(profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(profile_id, key));
+  CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', who TEXT, key TEXT, before TEXT, after TEXT, reason TEXT NOT NULL DEFAULT '', undone INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE, style TEXT NOT NULL, title TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', situation TEXT NOT NULL, facts TEXT NOT NULL DEFAULT '[]', by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS case_questions(case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE, question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE, idx INTEGER NOT NULL, PRIMARY KEY(case_id, question_id));
+  CREATE INDEX IF NOT EXISTS cases_doc ON cases(document_id);`,
 ];
 
 export const SCHEMA = MIGRATIONS.length;

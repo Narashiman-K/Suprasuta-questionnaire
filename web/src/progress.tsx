@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { between, plus } from '../../shared/habits.ts';
 import { AREAS, buckets, change, METRICS, show, total, type Area, type Metric, type Row } from '../../shared/measure.ts';
-import { Act, api, go, Loading, say, share, useData } from './lib.tsx';
+import { can, Act, api, go, Loading, say, share, useData } from './lib.tsx';
 import { Files, Records } from './files.tsx';
 
 const TABS = [['overview', 'Overview'], ['compare', 'Compare'], ['report', 'Report'], ['records', 'Records'], ['files', 'Files']];
@@ -9,8 +9,8 @@ const nice = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-GB', {
 type Part = { from: string; to: string; rows: Row[]; start: Mast; end: Mast; kinds: Kind[] }; type Mast = { tried: number; understood: number; retained: number }; type Kind = { kind: string; name: string; area: string; times: number; firstLevel: number | null; lastLevel: number | null; average: number };
 type Data = { today: string; first: string | null; a: Part; b: Part | null; books: any[] };
 export function Progress({ tab = 'overview' }: { tab?: string }) {
-  const t = tab.split('=')[0]; return <><header className="head"><div><h1>Progress</h1><p>Everything you have done here, and how far you have come.</p></div></header><div className="stack"><div className="seg" role="tablist" aria-label="Progress views">{TABS.map(([k, n]) => <button key={k} role="tab" aria-selected={t === k || (k === 'overview' && !TABS.some((x) => x[0] === t))} onClick={() => go(`progress/${k}`)}>{n}</button>)}</div>
-    {t === 'compare' ? <Compare /> : t === 'report' ? <Report /> : t === 'records' ? <Records /> : t === 'files' ? <Files /> : <Overview area={t === 'area' ? tab.split('=')[1] : undefined} />}</div></>;
+  const t = tab.split('=')[0]; return <><header className="head"><div><h1>Progress</h1><p>Everything you have done here, and how far you have come.</p></div></header><div className="stack"><div className="seg" role="tablist" aria-label="Progress views">{TABS.filter(([k]) => !['records', 'files'].includes(k) || can('files')).map(([k, n]) => <button key={k} role="tab" aria-selected={t === k || (k === 'overview' && !TABS.some((x) => x[0] === t))} onClick={() => go(`progress/${k}`)}>{n}</button>)}</div>
+    {t === 'compare' ? <Compare /> : t === 'report' ? <Report /> : t === 'records' && can('files') ? <Records /> : t === 'files' && can('files') ? <Files /> : <Overview area={t === 'area' ? tab.split('=')[1] : undefined} />}</div></>;
 }
 const mastered = (s: Mast) => s.understood;
 export function Chart({ rows, from, to, m, hue }: { rows: Row[]; from: string; to: string; m: Metric; hue: string }) {
@@ -25,7 +25,7 @@ function Overview({ area }: { area?: string }) {
   const seg = <div className="seg" role="group" aria-label="How far back">{SPAN.map(([k, t]) => <button key={k} aria-pressed={s === k} onClick={() => setS(k)}>{t}</button>)}</div>; if (!d || !now || !was) return <>{seg}<Loading error={r.error} /></>;
   const early = s === 'all' || (d.first !== null && d.first > plus(from, -n)); // there is no full earlier stretch to compare with
   if (A) return <>{seg}<div><button className="btn small" onClick={() => go('progress/overview')}>All areas</button></div><AreaView a={A} d={d} from={from} now={now} was={was} n={n} early={early} /></>;
-  if (!d.first) return <section className="card gold stack"><h2>Your record starts today</h2><p>Answer a question, play a puzzle, finish a task or tick a habit, and it will appear here.</p><div className="row"><button className="btn main" onClick={() => go('brain/puzzles')}>Play a puzzle</button><button className="btn" onClick={() => go('habits/new')}>Start a habit</button></div></section>;
+  if (!d.first) return <section className="card gold stack"><h2>Your record starts today</h2><p>Answer a question, play a puzzle, finish a task or tick a habit, and it will appear here.</p><div className="row">{can('puzzles') && <button className="btn main" onClick={() => go('brain/puzzles')}>Play a puzzle</button>}{can('habits') && <button className="btn" onClick={() => go('habits/new')}>Start a habit</button>}</div></section>;
   return <>{seg}<p className="soft">{nice(from < d.first ? d.first : from)} to today.{early ? ' There is no full earlier stretch to compare with yet.' : ` The small arrows compare with the ${n} days before.`}</p>
     <div className="grid dash"><section className="card lift" style={{ '--hue': 'var(--good)' } as any}><h2>What you know</h2><div className="big">{mastered(d.a.end)}</div><p className="soft">concepts understood, {d.a.end.retained} of them retained for a week or more</p><p className="faint">{d.a.start.understood} understood when this stretch began.</p><button className="btn small" onClick={() => go('gaps')}>See what is missing</button></section>
       {AREAS.map((a) => { const c = change(a.main, was, now, n, n); return <section key={a.id} className="card lift" style={{ '--hue': a.hue } as any}><h2>{a.name}</h2><div className="big">{show(a.main, a.main.of(now))}</div><p className="soft">{a.main.name}</p>{!early && <p className="faint"><Arrow dir={c.dir} /> {c.say}</p>}<Chart rows={d.a.rows} from={from} to={d.today} m={a.main} hue={a.hue} /><button className="btn small" aria-label={`Look closer at ${a.name}`} onClick={() => go(`progress/area=${a.id}`)}>Look closer</button></section>; })}</div>

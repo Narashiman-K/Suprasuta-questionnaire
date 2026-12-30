@@ -14,17 +14,20 @@ import { newId, now, type Db, type Row } from './db.ts';
 import { Jobs, insertQuestion } from './jobs.ts';
 import { covers } from './learn/builtin.ts';
 import { BrainIn, DRILL_KINDS } from './learn/brain.ts';
+import { CATALOGUE } from '../shared/catalogue.ts';
 import { review } from './learn/schedule.ts';
 import { nextLength } from './learn/focus-plan.ts';
 import { sentences, wordsOf } from './learn/text.ts';
 import { DIFFICULTIES, LEVELS } from './learn/levels.ts';
-import { markChoice, markWritten } from './learn/mark.ts';
+import { markChoice, markChoices, markWritten } from './learn/mark.ts';
 import { tutor, writeOptions, writeQuestions } from './learn/questions.ts';
 import type { Marking, Option } from './learn/types.ts';
 import { SignIn, type SignInProvider } from './oauth.ts';
 import { checkKeyShape, checkPassword, hashPassword, redact, sha, token } from './secrets.ts';
 import { NotFound, Study } from './study.ts';
 import { teachRoutes } from './teach.ts';
+import { caseRoutes } from './cases.ts';
+import { Access, adminRoutes, off } from './admin.ts';
 import { Reminders, taskRoutes } from './tasks.ts';
 import { soundRoutes } from './sounds.ts';
 import { EdgeSpeaker, guideOf, speechRoutes, VOICE, whisperOf, type Speaker } from './speech.ts';
@@ -49,7 +52,8 @@ export async function buildApp(d: Deps) {
   const { db, router, study, jobs, lib, signIn, voice } = d;
   const app = Fastify({ logger: false, bodyLimit: 5_000_000, trustProxy: false });
   await app.register(multipart, { limits: { files: 1, fileSize: 4e9, fields: 6 } });
-  const files = path.join(d.dataDir, 'files');
+  const files = path.join(d.dataDir, 'files'), access = new Access(db); router.cloudFor = (p) => access.can(p, 'cloud');
+  const need = (req: FastifyRequest, feature: string) => { if (!access.can(req.profile, feature)) throw new Bad(off(feature), 403); };
 
   const pkg = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string; release?: string }, VERSION = pkg.release ?? pkg.version; // yyyymmdd.main.minor; Windows itself only accepts small numbers, so its package carries both
 
@@ -68,9 +72,12 @@ export async function buildApp(d: Deps) {
     const o = req.headers.origin;
     if (o && !hosts.has(o.replace(/^http:\/\//, ''))) return reply.code(403).send({ error: 'Request refused.' });
     if (req.method !== 'GET' && req.headers['x-suprasuta'] !== '1') return reply.code(403).send({ error: 'Request refused.' });
-    if (/^\/api\/(session|profiles|login|signin)\b/.test(req.url)) return;
+    const at = req.url.split('?')[0], shut = (p: string | null) => access.stops(p, req.method, at); // what an administrator switched off is refused here, for every address
+    if (/^\/api\/admin\b/.test(at)) return; // guards itself, see admin.ts
+    if (/^\/api\/(session|profiles|login|signin)\b/.test(at)) { const no = shut(null); return no ? reply.code(403).send({ error: no }) : undefined; }
     const p = who(req);
     if (!p) return reply.code(401).send({ error: 'Please sign in.' });
+    const no = shut(p); if (no) return reply.code(403).send({ error: no, off: true });
     req.profile = p;
   });
   app.setErrorHandler((e: any, _req, reply) => {
@@ -97,7 +104,7 @@ export async function buildApp(d: Deps) {
   const Password = z.string().min(8, 'Use at least 8 characters.').max(200);
   app.get('/api/session', async (req) => {
     const p = who(req), r = p ? db.one('SELECT id, name, pass_hash IS NOT NULL has_password FROM profiles WHERE id=?', p) : null;
-    return { version: VERSION, online: !!d.online, profile: r ? { ...r, linked: db.all('SELECT provider, email FROM identities WHERE profile_id=?', p!) } : null, profiles: db.all('SELECT name, pass_hash IS NOT NULL has_password FROM profiles ORDER BY name'), google: signIn.available('google'), microsoft: signIn.available('microsoft') };
+    const fx = access.of(p); return { version: VERSION, online: !!d.online, features: fx.on, audience: fx.audience, admin: !!db.one('SELECT 1 x FROM admins'), profile: r ? { ...r, linked: db.all('SELECT provider, email FROM identities WHERE profile_id=?', p!) } : null, profiles: db.all('SELECT name, pass_hash IS NOT NULL has_password FROM profiles ORDER BY name'), google: signIn.available('google'), microsoft: signIn.available('microsoft') };
   });
   app.post('/api/profiles', async (req, reply) => {
     const b = z.object({ name: z.string().trim().min(1).max(60), password: z.string() }).parse(req.body);
@@ -128,7 +135,7 @@ export async function buildApp(d: Deps) {
       const have = db.one('SELECT profile_id FROM identities WHERE provider=? AND subject=?', r.provider, r.subject)?.profile_id;
       if (r.linkTo && have && have !== r.linkTo) throw new Error('That account already belongs to another profile here.');
       let id = have ?? r.linkTo;
-      if (!id) { id = newId(); db.insert('profiles', { id, name: nameFree(r.name), pass_hash: null, created_at: now() }); }
+      if (!id) { if (!access.can(null, 'join')) throw new Error(off('join')); id = newId(); db.insert('profiles', { id, name: nameFree(r.name), pass_hash: null, created_at: now() }); }
       if (!have) db.insert('identities', { provider: r.provider, subject: r.subject, profile_id: id, email: r.email });
       login(reply, id); return reply.redirect('/');
     } catch (e) { return reply.redirect(`/?signin=${encodeURIComponent(redact((e as Error).message).slice(0, 200))}`); }
@@ -154,7 +161,7 @@ export async function buildApp(d: Deps) {
     const p = req.profile, t = (s: string) => db.all(s, p);
     reply.header('content-disposition', 'attachment; filename="suprasuta-questionnaire-export.json"');
     return { exported: now(), note: 'API keys and passwords are never exported.', profile: db.one('SELECT name, created_at FROM profiles WHERE id=?', p), settings: t('SELECT key, value FROM settings WHERE profile_id=?'), documents: t('SELECT id, title, kind, pages, created_at FROM documents WHERE profile_id=?'),
-      concepts: t('SELECT c.* FROM concepts c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), questions: t('SELECT q.* FROM questions q JOIN documents d ON d.id=q.document_id WHERE d.profile_id=?'), attempts: t('SELECT * FROM attempts WHERE profile_id=?'), focus: t('SELECT * FROM focus WHERE profile_id=?'), drills: t('SELECT * FROM drills WHERE profile_id=?'), brain: t('SELECT * FROM brain WHERE profile_id=?'), taskLists: t('SELECT * FROM task_lists WHERE profile_id=?'), tasks: t('SELECT * FROM tasks WHERE profile_id=?'), habits: t('SELECT * FROM habits WHERE profile_id=?'), habitLog: t('SELECT l.* FROM habit_log l JOIN habits h ON h.id=l.habit_id WHERE h.profile_id=?'), changes: t('SELECT * FROM changes WHERE profile_id=?'), days: t('SELECT * FROM days WHERE profile_id=?'),
+      concepts: t('SELECT c.* FROM concepts c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), questions: t('SELECT q.* FROM questions q JOIN documents d ON d.id=q.document_id WHERE d.profile_id=?'), cases: t('SELECT c.*, (SELECT json_group_array(question_id) FROM case_questions x WHERE x.case_id=c.id) questions FROM cases c JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), attempts: t('SELECT * FROM attempts WHERE profile_id=?'), focus: t('SELECT * FROM focus WHERE profile_id=?'), drills: t('SELECT * FROM drills WHERE profile_id=?'), brain: t('SELECT * FROM brain WHERE profile_id=?'), taskLists: t('SELECT * FROM task_lists WHERE profile_id=?'), tasks: t('SELECT * FROM tasks WHERE profile_id=?'), habits: t('SELECT * FROM habits WHERE profile_id=?'), habitLog: t('SELECT l.* FROM habit_log l JOIN habits h ON h.id=l.habit_id WHERE h.profile_id=?'), changes: t('SELECT * FROM changes WHERE profile_id=?'), days: t('SELECT * FROM days WHERE profile_id=?'),
       schedule: t('SELECT s.concept_id, s.due FROM schedule s JOIN concepts c ON c.id=s.concept_id JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?'), misconceptions: t('SELECT m.* FROM misconceptions m JOIN concepts c ON c.id=m.concept_id JOIN documents d ON d.id=c.document_id WHERE d.profile_id=?') };
   });
 
@@ -345,23 +352,25 @@ export async function buildApp(d: Deps) {
   });
   const after = (req: FastifyRequest, q: Row, m: Marking, attempt: string) => ({ attempt, marking: m, reference: q.reference, options: m.by === 'answer key' ? JSON.parse(q.options) : null, source: study.source(q.concept_id), mastery: study.states(req.profile, q.document_id).get(q.concept_id), flag: q.flag && q.edition_choice !== 'follow' ? { kind: q.flag, note: q.flag_note } : null, due: db.one('SELECT due FROM schedule WHERE concept_id=?', q.concept_id)?.due ?? null });
   app.post('/api/questions/:id/answer', async (req) => {
-    const q = own(req), b = z.object({ mode: z.enum(['written', 'mcq', 'voice']), answer: z.string().max(20_000), choice: z.number().int().min(0).max(9).optional(), felt: z.number().int().min(1).max(4).nullable(), hints: z.number().int().min(0).max(5), reveal: z.boolean().default(false), saveTokens: z.boolean().default(false), again: z.boolean().default(false) }).parse(req.body);
+    const q = own(req), b = z.object({ mode: z.enum(['written', 'mcq', 'voice']), answer: z.string().max(20_000), choice: z.number().int().min(0).max(9).optional(), choices: z.array(z.number().int().min(0).max(9)).max(6).optional(), felt: z.number().int().min(1).max(4).nullable(), hints: z.number().int().min(0).max(5), reveal: z.boolean().default(false), saveTokens: z.boolean().default(false), again: z.boolean().default(false) }).parse(req.body);
     const options: Option[] | null = q.options ? JSON.parse(q.options) : null;
     let m: Marking, answer = b.answer;
     if (b.reveal) { m = { score: null, category: 'insufficient', certainty: 'high', points: [], misconceptions: [], strength: '', improve: 'You chose to see the answer. This question will come back so you can try it from memory.', parts: {}, copied: false, bookNote: null, by: 'not marked', switched: null, notice: null }; }
+    else if (b.mode === 'mcq' && options && options.filter((o) => o.correct).length > 1) { const want = options.filter((o) => o.correct).length, mine = [...new Set(b.choices ?? [])]; if (mine.length !== want || mine.some((i) => !options[i])) throw new Bad(`Choose ${want} answers.`); m = markChoices(options, mine); answer = mine.sort().map((i) => options[i].text).join('; '); }
     else if (b.mode === 'mcq') { if (!options || b.choice === undefined || !options[b.choice]) throw new Bad('Choose one of the answers.'); m = markChoice(options, b.choice); answer = options[b.choice].text; }
     else {
       if (!answer.trim()) throw new Bad('Write an answer first, or choose "Show me the answer".');
       // The very same answer to an unchanged question gets the same mark back instead of paying for it twice.
       const same = q.edited ? undefined : db.all('SELECT answer, result FROM attempts WHERE question_id=? AND profile_id=? AND mode<>? AND revealed=0 ORDER BY at DESC LIMIT 30', q.id, req.profile, 'mcq').find((x) => x.answer.trim() === answer.trim() && !['builtin', 'rules'].includes(JSON.parse(x.result).by));
       if (same) m = { ...JSON.parse(same.result), switched: null, notice: 'You gave exactly this answer before, so the earlier mark was reused and no AI was needed.' };
-      else m = await markWritten(router, req.profile, q.ai_mode, { prompt: q.prompt, reference: q.reference, points: JSON.parse(q.points), level: q.level, source: study.sourceText(q.concept_id), answer, weights: study.weights(req.profile) }, { useAi: !b.saveTokens && await study.useAi(req.profile, q.ai_mode) });
+      else m = await markWritten(router, req.profile, q.ai_mode, { prompt: study.asked(q), reference: q.reference, points: JSON.parse(q.points), level: q.level, source: study.sourceText(q.concept_id), answer, weights: study.weights(req.profile) }, { useAi: !b.saveTokens && await study.useAi(req.profile, q.ai_mode) });
     }
     const id = study.record(req.profile, q, { mode: b.mode, answer, felt: b.felt, hints: b.hints, revealed: b.reveal }, m);
     if (!b.again) jobs.continueIfReady(req.profile, q.document_id);
     return after(req, db.one('SELECT q.*, c.flag, c.flag_note, d.edition_choice FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE q.id=?', q.id)!, m, id);
   });
-  teachRoutes(app, { study, router, jobs, lib, after });
+  teachRoutes(app, { study, router, jobs, lib, after }); caseRoutes(app, { study, router, jobs, lib });
+  adminRoutes(app, { db, access, clock: () => study.clock(), who });
   const ownAttempt = (req: FastifyRequest) => { const a = db.one('SELECT * FROM attempts WHERE id=? AND profile_id=?', (req.params as any).id, req.profile); if (!a) throw new NotFound('Answer not found.'); return a; };
   // A second examiner, from a different provider when there is one, marks again without being told the first mark. A dispute can never lower a mark.
   app.post('/api/attempts/:id/dispute', async (req) => {
@@ -369,7 +378,7 @@ export async function buildApp(d: Deps) {
     if (a.mode === 'mcq') throw new Bad('Multiple-choice answers are marked by the answer key. If the question itself is wrong, report the question.');
     if (a.disputed) throw new Bad('This answer has already had a second look.');
     if (!(await study.useAi(req.profile, q.ai_mode))) throw new Bad('A second look needs an AI. Add a key or start Ollama.');
-    const second = await markWritten(router, req.profile, q.ai_mode, { prompt: q.prompt, reference: q.reference, points: JSON.parse(q.points), level: q.level, source: study.sourceText(q.concept_id), answer: a.answer, weights: study.weights(req.profile) }, { useAi: true, avoid: first.by.split(':')[0], dispute: b.reason });
+    const second = await markWritten(router, req.profile, q.ai_mode, { prompt: study.asked(q), reference: q.reference, points: JSON.parse(q.points), level: q.level, source: study.sourceText(q.concept_id), answer: a.answer, weights: study.weights(req.profile) }, { useAi: true, avoid: first.by.split(':')[0], dispute: b.reason });
     const agree = second.category === first.category, better = (second.score ?? -1) > (first.score ?? -1);
     // When examiners disagree the kinder mark stands, but it is marked uncertain, so it is not used as proof until another answer confirms it.
     const m: Marking = better ? { ...second, certainty: agree || first.by === 'builtin' ? second.certainty : 'low' } : first;
@@ -382,7 +391,7 @@ export async function buildApp(d: Deps) {
     const a = ownAttempt(req), q = study.ownQuestion(req.profile, a.question_id), m: Marking = JSON.parse(a.result);
     if (!(await study.useAi(req.profile, q.ai_mode)) || q.ai_mode === 'builtin') throw new Bad('Step-by-step help needs an AI. Add a free key or start Ollama.');
     const options: Option[] | null = q.options ? JSON.parse(q.options) : null, wrongWhy = a.mode === 'mcq' ? options?.find((o) => o.text === a.answer)?.why : null;
-    const r = await tutor(router, req.profile, q.ai_mode, { prompt: q.prompt, reference: q.reference, source: study.sourceText(q.concept_id), answer: a.answer, gaps: m.points.filter((p) => p.verdict !== 'shown').map((p) => p.text), beliefs: wrongWhy ? [`Chose "${a.answer}"`] : m.misconceptions });
+    const r = await tutor(router, req.profile, q.ai_mode, { prompt: study.asked(q), reference: q.reference, source: study.sourceText(q.concept_id), answer: a.answer, gaps: m.points.filter((p) => p.verdict !== 'shown').map((p) => p.text), beliefs: wrongWhy ? [`Chose "${a.answer}"`] : m.misconceptions });
     const id = insertQuestion(db, q.document_id, q.concept_id, { level: 2, prompt: r.value.question, reference: r.value.answer, points: r.value.points, hints: [r.value.hint].filter(Boolean), options: null, recommended: 'written' }, 'tutor', q.id);
     return { simple: r.value.simple, analogy: r.value.analogy, question: study.forAsking(db.one('SELECT * FROM questions WHERE id=?', id)!), back: study.forAsking(q) };
   });
@@ -392,7 +401,7 @@ export async function buildApp(d: Deps) {
     return db.all('SELECT q.id, q.level, q.prompt, q.reference, q.points, q.origin, q.status, q.edited, q.bookmarked, q.note, q.options IS NOT NULL mcq, c.name concept, c.id concept_id, c.page, (SELECT count(*) FROM attempts a WHERE a.question_id=q.id) attempts FROM questions q JOIN concepts c ON c.id=q.concept_id WHERE q.document_id=? ORDER BY c.idx, q.level, q.created_at', x.id).map((q) => ({ ...q, points: JSON.parse(q.points), skipped: sk.has(q.id) }));
   });
   app.patch('/api/questions/:id', async (req) => {
-    const q = own(req), b = z.object({ prompt: z.string().trim().min(5).max(900), reference: z.string().trim().min(1).max(1500), points: z.array(z.string().trim().min(2).max(400)).min(1).max(6), bookmarked: z.boolean(), active: z.boolean() }).partial().parse(req.body);
+    const q = own(req), b = z.object({ prompt: z.string().trim().min(5).max(900), reference: z.string().trim().min(1).max(1500), points: z.array(z.string().trim().min(2).max(400)).min(1).max(6), bookmarked: z.boolean(), active: z.boolean() }).partial().parse(req.body); if (Object.keys(b).some((k) => k !== 'bookmarked')) need(req, 'edit');
     if (b.prompt || b.reference || b.points) { db.run('UPDATE questions SET prompt=?, reference=?, points=?, options=NULL, recommended=?, edited=1 WHERE id=?', b.prompt ?? q.prompt, b.reference ?? q.reference, b.points ? JSON.stringify(b.points) : q.points, 'written', q.id); }
     if (b.bookmarked !== undefined) db.run('UPDATE questions SET bookmarked=? WHERE id=?', b.bookmarked ? 1 : 0, q.id);
     if (b.active !== undefined) { db.run('UPDATE questions SET status=? WHERE id=?', b.active ? 'active' : 'retired', q.id); if (b.active) db.run('DELETE FROM skips WHERE question_id=?', q.id); }
@@ -401,6 +410,7 @@ export async function buildApp(d: Deps) {
   // "This question is wrong" or "write a different one": the old question is retired, never deleted, so the history stays honest.
   app.post('/api/questions/:id/replace', async (req) => {
     const q = own(req), b = z.object({ reason: z.string().max(500).default('') }).parse(req.body), c = db.one('SELECT * FROM concepts WHERE id=?', q.concept_id)!;
+    if (q.origin === 'case') throw new Bad('This question belongs to a scenario. Write a new scenario instead.');
     const existing = db.all('SELECT prompt FROM questions WHERE concept_id=?', c.id).map((r) => r.prompt), useAi = q.ai_mode !== 'builtin' && await study.useAi(req.profile, q.ai_mode);
     if (!useAi) throw new Bad('Writing a different question needs an AI. You can edit this one or switch it off instead.');
     const r = await writeQuestions(router, req.profile, q.ai_mode, [{ id: c.id, name: c.name, statement: c.statement, source: study.sourceText(c.id), levels: [q.level] }], existing, [], true);
@@ -455,8 +465,8 @@ export async function buildApp(d: Deps) {
     db.run('INSERT INTO settings VALUES(?,?,?) ON CONFLICT(profile_id,key) DO UPDATE SET value=excluded.value', req.profile, 'focusPlan', JSON.stringify({ ...rest, actions: restart ? [] : rest.actions, startedAt: restart || !old ? new Date(study.clock()).toISOString() : old.startedAt })); return { ok: true };
   });
   app.get('/api/drills', async (req) => db.all("SELECT kind, score, at, json_extract(detail,'$.level') level, json_extract(detail,'$.method') method FROM drills WHERE profile_id=? ORDER BY at", req.profile));
-  app.post('/api/drills', async (req) => { const b = z.object({ kind: z.enum(DRILL_KINDS), score: z.number().int().min(0).max(100), detail: z.record(z.string(), z.unknown()) }).parse(req.body); const { lines: _l, say: _s, ...d } = b.detail; db.insert('drills', { id: newId(), profile_id: req.profile, kind: b.kind, score: b.score, detail: JSON.stringify(d).slice(0, 1000), at: new Date(study.clock()).toISOString() }); return { ok: true }; });
-  taskRoutes(app, db, () => study.clock(), d.reminders ?? new Reminders(db, () => study.clock()));
+  app.post('/api/drills', async (req) => { const b = z.object({ kind: z.enum(DRILL_KINDS), score: z.number().int().min(0).max(100), detail: z.record(z.string(), z.unknown()) }).parse(req.body); if (CATALOGUE.some((c) => c.id === b.kind)) need(req, 'puzzles'); const { lines: _l, say: _s, ...d } = b.detail; db.insert('drills', { id: newId(), profile_id: req.profile, kind: b.kind, score: b.score, detail: JSON.stringify(d).slice(0, 1000), at: new Date(study.clock()).toISOString() }); return { ok: true }; });
+  const reminders = d.reminders ?? new Reminders(db, () => study.clock()); reminders.allowed = (p, f) => access.can(p, f); taskRoutes(app, db, () => study.clock(), reminders);
   const folder = d.folder ?? new ProfileFolder(db, lib, () => study.clock()); progressRoutes(app, db, () => study.clock()); fileRoutes(app, db, () => study.clock(), folder);
   app.addHook('onResponse', async (req, reply) => { if (req.profile && req.method !== 'GET' && reply.statusCode < 400 && req.url.startsWith('/api/ai/keys')) keys.match(req.profile); });
   app.addHook('onResponse', async (req, reply) => { if (req.profile && req.method !== 'GET' && reply.statusCode < 400) folder.touch(req.profile); });

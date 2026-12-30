@@ -21,10 +21,11 @@ const T = {
   pages_done: z.object({ page: n, words: nn, note: ns }),
   concepts: z.object({ id: s, idx: n, name: s, statement: s, kind: ns, importance: n, page: nn, origin: s, flag: ns, flag_note: ns }),
   concept_units: z.object({ concept_id: s, unit_id: s }),
+  cases: z.object({ id: s, style: s, title: s, role: s, situation: s, facts: jsonText, by: s, created_at: s, questions: z.array(s) }),
   questions: z.object({ id: s, concept_id: s, level: n.int().min(1).max(8), prompt: s, reference: s, points: jsonText, hints: jsonText, options: jsonText.nullish().transform((x) => x ?? null), recommended: z.enum(['written', 'mcq']), origin: s, parent_id: ns, status: s, edited: n, bookmarked: n, note: ns, created_at: s }),
 };
 const Pack = z.object({ app: z.literal('Suprasuta Questionnaire'), version: z.literal(1), owner: s, title: s, kind: z.enum(['pdf', 'docx', 'epub', 'txt', 'md']), file: s, hash: s, bytes: n, pages: n, paged: n, ai_mode: z.enum(['cloud', 'private', 'builtin']), coverage_mode: z.enum(['exhaustive', 'prioritised']), edition_choice: ns, status: s, created_at: s,
-  sections: z.array(T.sections), units: z.array(T.units), pages_done: z.array(T.pages_done), concepts: z.array(T.concepts), concept_units: z.array(T.concept_units), questions: z.array(T.questions) });
+  sections: z.array(T.sections), units: z.array(T.units), pages_done: z.array(T.pages_done), concepts: z.array(T.concepts), concept_units: z.array(T.concept_units), questions: z.array(T.questions), cases: z.array(T.cases).default([]) });
 const Progress = z.object({ owner: s, attempts: z.array(z.object({ question_id: s, concept_id: s, level: n, mode: s, answer: s, felt: nn, hints: n, revealed: n, score: nn, category: s, certainty: s, marker: s, result: jsonText, disputed: n, at: s })), schedule: z.array(z.object({ concept_id: s, card: jsonText, due: s })), misconceptions: z.array(z.object({ concept_id: s, belief: s, times: n, resolved: n, last_at: s })), skips: z.array(z.object({ question_id: s, at: s })) });
 type PackT = z.infer<typeof Pack>;
 export type Saved = { key: string; folder: string; title: string; pages: number; questions: number; concepts: number; hash: string; owner: string };
@@ -102,7 +103,8 @@ export class Library {
     const pack = { app: 'Suprasuta Questionnaire', version: 1, owner: d.profile_id, title: d.title, kind: d.kind, file: d.file, hash: d.hash ?? '', bytes: d.bytes, pages: d.pages, paged: d.paged, ai_mode: d.ai_mode, coverage_mode: d.coverage_mode, edition_choice: d.edition_choice, status: d.status, created_at: d.created_at,
       sections: all('SELECT idx, level, title, page_from, page_to FROM sections WHERE document_id=? ORDER BY idx'), units: all('SELECT id, page, idx, heading, text, state, reason FROM units WHERE document_id=? ORDER BY page, idx'), pages_done: all('SELECT page, words, note FROM pages_done WHERE document_id=? ORDER BY page'),
       concepts: all('SELECT id, idx, name, statement, kind, importance, page, origin, flag, flag_note FROM concepts WHERE document_id=? ORDER BY idx'), concept_units: all('SELECT cu.concept_id, cu.unit_id FROM concept_units cu JOIN concepts c ON c.id=cu.concept_id WHERE c.document_id=?'),
-      questions: all('SELECT id, concept_id, level, prompt, reference, points, hints, options, recommended, origin, parent_id, status, edited, bookmarked, note, created_at FROM questions WHERE document_id=? ORDER BY created_at') };
+      questions: all('SELECT id, concept_id, level, prompt, reference, points, hints, options, recommended, origin, parent_id, status, edited, bookmarked, note, created_at FROM questions WHERE document_id=? ORDER BY created_at'),
+      cases: all('SELECT id, style, title, role, situation, facts, by, created_at FROM cases WHERE document_id=? ORDER BY created_at').map((c) => ({ ...c, questions: this.db.all('SELECT question_id q FROM case_questions WHERE case_id=? ORDER BY idx', c.id).map((r) => r.q) })) };
     const attempts = all('SELECT a.question_id, a.concept_id, a.level, a.mode, a.answer, a.felt, a.hints, a.revealed, a.score, a.category, a.certainty, a.marker, a.result, a.disputed, a.at FROM attempts a WHERE a.document_id=? ORDER BY a.at');
     const progress = { owner: d.profile_id, attempts, schedule: all('SELECT s.concept_id, s.card, s.due FROM schedule s JOIN concepts c ON c.id=s.concept_id WHERE c.document_id=?'), misconceptions: all('SELECT m.concept_id, m.belief, m.times, m.resolved, m.last_at FROM misconceptions m JOIN concepts c ON c.id=m.concept_id WHERE c.document_id=?'), skips: all('SELECT k.question_id, k.at FROM skips k JOIN questions q ON q.id=k.question_id WHERE q.document_id=?') };
     this.#write(dir, 'qna.json', JSON.stringify(pack)); this.#write(dir, 'progress.json', JSON.stringify(progress));
@@ -124,7 +126,7 @@ export class Library {
   }
   #summary(root: string, folder: string) {
     const k = path.join(root, folder), c = this.#cache.get(k); if (c && Date.now() - c.at < 30_000) return c.v;
-    const p = this.#read(root, folder), v = p && { folder, title: p.title, pages: p.pages, questions: p.questions.filter((q) => q.status === 'active' && !['tutor', 'teach'].includes(q.origin)).length, concepts: p.concepts.length, hash: p.hash, owner: p.owner };
+    const p = this.#read(root, folder), v = p && { folder, title: p.title, pages: p.pages, questions: p.questions.filter((q) => q.status === 'active' && !['tutor', 'teach', 'case'].includes(q.origin)).length, concepts: p.concepts.length, hash: p.hash, owner: p.owner };
     this.#cache.set(k, { at: Date.now(), v }); return v;
   }
   // "0/My book": which of the learner's places, then the folder. Only keys that `saved` itself lists are accepted.
@@ -148,6 +150,7 @@ export class Library {
       for (const x of p.concept_units) if (concepts.has(x.concept_id) && units.has(x.unit_id)) db.insert('concept_units', { concept_id: map(x.concept_id), unit_id: map(x.unit_id) });
       const qs = new Set<string>();
       for (const x of p.questions) if (concepts.has(x.concept_id)) { qs.add(x.id); db.insert('questions', { ...x, id: map(x.id), concept_id: map(x.concept_id), parent_id: x.parent_id ? map(x.parent_id) : null, document_id: id }); }
+      for (const { questions, ...x } of p.cases) { const mine = questions.filter((q) => qs.has(q)); if (!mine.length) continue; db.insert('cases', { ...x, id: map(x.id), document_id: id }); mine.forEach((q, idx) => db.insert('case_questions', { case_id: map(x.id), question_id: map(q), idx })); }
       if (!prog) return;
       for (const x of prog.attempts) if (qs.has(x.question_id)) db.insert('attempts', { ...x, id: newId(), profile_id: profile, document_id: id, question_id: map(x.question_id), concept_id: map(x.concept_id) });
       for (const x of prog.schedule) if (concepts.has(x.concept_id)) db.insert('schedule', { ...x, concept_id: map(x.concept_id) });
@@ -173,7 +176,7 @@ export const FOLDER = 'QnA-Built-by-apps';
 const line = (t: string) => t.replace(/\s+/g, ' ').trim();
 function readable(p: PackT) {
   const out = [`# ${line(p.title)}`, '', `Questions and answers written by Suprasuta Questionnaire. ${p.concepts.length} concepts, ${p.questions.filter((q) => q.status === 'active').length} questions, ${p.pages_done.length} of ${p.pages} pages processed.`, '', 'This file is rewritten by the app. To change a question, edit it in the app.', ''];
-  const by = new Map<string, PackT['questions']>(); for (const q of p.questions) if (q.status === 'active') by.set(q.concept_id, [...(by.get(q.concept_id) ?? []), q]);
+  const by = new Map<string, PackT['questions']>(); for (const q of p.questions) if (q.status === 'active' && q.origin !== 'case') by.set(q.concept_id, [...(by.get(q.concept_id) ?? []), q]);
   for (const c of p.concepts) {
     out.push(`## ${line(c.name)}`, '', `Page ${c.page ?? '?'}. ${line(c.statement)}`, '');
     for (const q of (by.get(c.id) ?? []).sort((a, b) => a.level - b.level)) {
@@ -182,6 +185,11 @@ function readable(p: PackT) {
       out.push(`Answer: ${line(q.reference)}`, '');
     }
     if (!by.has(c.id)) out.push('No questions written yet.', '');
+  }
+  const all = new Map(p.questions.map((q) => [q.id, q])), scenes = p.cases.map((c) => ({ c, qs: c.questions.map((i) => all.get(i)).filter((q) => q?.status === 'active') })).filter((x) => x.qs.length); if (scenes.length) out.push('# Scenarios', '');
+  for (const { c, qs } of scenes) {
+    out.push(`## ${line(c.title)}`, '', ...(c.role ? [`You are: ${line(c.role)}`, ''] : []), c.situation.trim(), '', ...(JSON.parse(c.facts) as string[]).map((f) => `- ${line(f)}`), '');
+    qs.forEach((q, i) => { out.push(`**${i + 1}. ${line(q!.prompt)}**`, ''); if (q!.options) { for (const o of JSON.parse(q!.options)) out.push(`- ${line(String(o.text))}${o.correct ? ' (correct)' : ''}: ${line(String(o.why))}`); out.push(''); } out.push(`Answer: ${line(q!.reference)}`, ''); });
   }
   return out.join('\n');
 }

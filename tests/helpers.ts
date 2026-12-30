@@ -43,6 +43,13 @@ export class FakeAi {
   tutor() { return { simple: 'A simpler way to see it.', analogy: 'Like a kitchen at home.', question: 'Where does it run?', answer: 'Locally', points: ['It runs locally'], hint: 'Think place.' }; }
   /** The curious beginner of teach-back. */
   beginner(user: string) { const n = (user.match(/<learner>/g) ?? []).length; return n >= 3 ? { understood: 'So it is something you run yourself.', question: '', kind: 'none', enough: true } : { understood: 'So it is something you run yourself.', question: ['', 'Why would anybody want that?', 'Does it still happen in the dark?'][n], kind: 'missing', enough: false }; }
+  /** A scenario in the style that was asked for, built from the ideas in the request. */
+  case(user: string) {
+    const ideas = [...user.matchAll(/<concept id="(C\d+)">\nIdea: ([^\n]*)/g)].map((m) => ({ id: m[1], text: m[2].split(' ').slice(0, 14).join(' ') })), n = Number(/<number_of_questions>(\d)/.exec(user)![1]), exam = /certificate exam/.test(user), talk = /job interview/.test(user);
+    return { title: `A shop in Mysuru ${(user.match(/;/g) ?? []).length}`, role: 'the new systems manager', situation: 'Meera runs a chain of six small shops in Mysuru. The tills must keep working when the connection to the outside world is lost, which happens most weeks in the rainy season. Her team of two people looks after everything, and the owner wants one place to see what every shop is doing. Money is tight this year, so nothing may be bought twice.', facts: ['Six shops, two people to look after them', 'The connection fails most weeks'],
+      questions: Array.from({ length: n }, (_, i) => { const c = ideas[i % ideas.length], kind = exam ? (i === 1 ? 'many' : 'one') : talk ? 'open' : i % 2 ? 'open' : 'one', k = kind === 'many' ? 5 : 4;
+        return { concept: c.id, kind, question: `${['What should Meera do first', 'Which steps fit here', 'What would you tell the owner', 'What could go wrong in the rainy season', 'How would you begin on Monday'][i]}?`, answer: `${c.text}, which fits here.`, points: [c.text], hint: 'Think about the rain.', options: kind === 'open' ? [] : Array.from({ length: k }, (_, j) => ({ text: `Plan ${'ABCDE'[j]} for the shops`, correct: kind === 'many' ? j < 2 : j === 0, why: `Because of reason ${j}.` })) }; }) };
+  }
   options() { return { options: [1, 2, 3, 4].map((n) => ({ text: `Choice ${n}`, correct: n === 2, why: 'w' })) }; }
 }
 export class FakeVoice extends LocalWhisper { heard = 0; override ready() { return true; } override async transcribe() { this.heard++; return 'You run it on machines that you own and manage it from the cloud.'; } }

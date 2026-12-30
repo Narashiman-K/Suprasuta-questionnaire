@@ -2,6 +2,15 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261230.4.0
+- Scenarios: a realistic situation with two to five questions that need the ideas of your own book. Three kinds: certificate exam (one best answer, or choose two or three), job interview (own words or voice), and a decision at work (both). Results at the end or after each question, with the reason for every choice. The AI writes the situation; the app refuses questions that are unfair, that repeat each other, or whose answer is not in the book. A scenario needs an AI, cloud or private.
+- Scenarios are kept in the book's folder with everything else and come back without using AI. Choosing an answer still proves recognition at most; an answer in your own words can prove that you can apply an idea.
+- Admin control: a separate administrator, with own name, password and recovery code, switches 20 parts of the app on or off, for everybody or for one person. Seven ready-made audiences: everything, certificate exams, interviews and new skills, students, teachers and speakers, company staff, focus and brain training.
+- What is switched off is refused by the app itself, not only hidden, also for reminders and for cloud AI. Nothing a person made is deleted.
+- Three administrator roles (owner, manager, viewer), a history of every change with a reason, and taking a change back. Administrators never see what somebody reads, answers or scores.
+- Without an administrator nothing changes: everybody has everything, as before.
+- The database has a new version (10). Update every device that shares a learning folder at the same time.
+
 ## 20261229.3.0
 - Teach it back: explain an idea, in writing or by voice, to a complete beginner who asks what is still unclear. The beginner never gives the answer away: a question that would is thrown out by the app, whatever the AI wrote. The report shows what was clear at once, what needed a question, what is missing, and what the beginner took away. It counts as proof of understanding, like any explanation in your own words, and sets the next revision. It works without AI too, with simpler questions, and then confirms recall at most.
 - An unfinished conversation is kept and can be carried on, also on another device.

@@ -1,6 +1,6 @@
 # Suprasuta Questionnaire: privacy policy
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 **What we collect: nothing.** The app has no analytics, no advertising and no account with us. We never receive your books, answers, voice or progress.
 
@@ -15,6 +15,7 @@ Last updated: 29 December 2026
 - *The website.* The web version keeps your learning in your browser and in the place you choose. Your AI keys go straight from your browser to the AI services. Only if you allow it do requests to services that refuse web pages pass through the website, which does not store them. The same holds for online voices, if you choose one.
 - *Calendars.* If you press Google Calendar or Outlook on a task, its title, note and date open in that company's website in your browser. The calendar file is made on your device and sent nowhere.
 - *Sharing.* A list is shown to another profile only after you share it and they agree. Messages and reports go only where you send them.
+- *Administrators.* If somebody sets up admin control in a learning folder, administrators see the names of the people there and which parts are switched on. They cannot see what anybody reads, answers or scores in it.
 - *Downloads.* A speech or voice model is fetched from Hugging Face only when you ask for it.
 
 **Removing your data.** Delete a profile in Settings, or delete the folder. Removing the app leaves the folder, so that you do not lose your learning by accident.

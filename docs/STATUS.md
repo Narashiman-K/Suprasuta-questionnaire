@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 29 December 2026. Version 20261229.3.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
+Last updated: 30 December 2026. Version 20261230.4.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
 
 ## Done
 | Area | What works |
@@ -24,10 +24,12 @@ Last updated: 29 December 2026. Version 20261229.3.0 (yyyymmdd.main.minor), The 
 | Memory | FSRS revision queue, adjustable dates, knowledge gaps, coverage map |
 | AI | 18 providers, several keys each, encrypted, failover, daily limit, paid use off by default; Ollama and a built-in engine need no key |
 
+- Scenarios from the learner's own book in three styles, and admin control with 20 switches, seven audiences, three roles and a history (4.0)
+
 ## Tested
 | Check | Result |
 |---|---|
-| Automated tests (Windows and Linux) | 126 of 126 |
+| Automated tests (Windows and Linux) | 144 of 144 |
 | Full journey in Edge on the Surface, with accessibility checks | Passed |
 | Live marking, Groq gpt-oss-120b | 7 of 7 sample answers as expected, in three runs |
 | Live marking, Ollama qwen3:8b on the Surface | First 6 of 7 as expected, about 30 seconds each; the run was cut off before the seventh |

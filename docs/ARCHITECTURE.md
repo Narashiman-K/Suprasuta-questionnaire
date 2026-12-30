@@ -55,6 +55,19 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 - `givesAway` compares the beginner's words with the hidden checklist. Two or more ideas the learner has not mentioned, and the question is replaced by `plainQuestion`. The AI's own claim of behaving is never trusted.
 - `howShown` reads the evidence of the marking to say what was clear in the first explanation.
 
+## Scenarios
+- `server/learn/cases.ts` writes and checks, `server/cases.ts` chooses the ideas and keeps the result. A scenario is a row in `cases`; its questions are ordinary questions at level 8 with origin `case`, joined by `case_questions`. So marks, mastery, dates, export and the second examiner need nothing new. They never appear in ordinary study, because they make no sense without their situation.
+- The examiner always gets the situation with the question (`study.asked`).
+- The AI may invent people and places, never what is right: each expected point is compared with the book and with the situation. A right choice that is much longer than the wrong ones is refused, because length gives it away.
+- Writing goes on in the background. After 20 seconds the server answers "still writing" and the page asks again, because a private AI can need longer than a browser waits.
+
+## Admin control
+- `shared/features.ts` is the one list of features, audiences, and the addresses that belong to them. A test fails when an address of the server has no feature and is not on the short list that always works.
+- `server/admin.ts`: `Access` answers "may this person use this?" for each request, for reminders, and inside the AI router for cloud AI. The screens only hide what the server refuses.
+- Order: a switch for the person, a switch for everybody, the audience. A part whose basis is off is off.
+- Administrators live in the learning folder (`admins`, `policy`, `policy_person`, `audit`), so they are shared between devices. Sessions live in memory only and end after 30 quiet minutes. The token is a header, not a cookie, so no other page can use it.
+- Limit: on a private computer the person who owns the files can open the database with other tools. Switches guide and organise there; they are not a lock against the owner of the computer. A company edition with a server of its own is needed for that (see the backlog, E27).
+
 ## To do
 - Files on a task are `brain` rows (kind `attach`) that point into `Profiles/<name>/My files/To do`. A shared list is one row in the guest's `settings` (`list:<id>`), first `asked`, then `in`; tasks stay the owner's. `shared/calendar.ts` writes calendar entries in wall-clock time.
 - `server/tasks.ts`: routes, repeats (`nextDue`), and `Reminders`, which checks the clock every 10 seconds. `windowsNotice` passes the words as environment variables, never as part of a command.

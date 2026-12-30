@@ -18,3 +18,4 @@ dist-web/
 .vercel/
 # Five pages of a published book, used only for tests on the owner's computer
 tests/fixture.pdf
+Test learning/

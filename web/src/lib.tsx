@@ -14,12 +14,17 @@ export function Get({ href, children, className = 'btn', label }: { href: string
   if (!ONLINE) return <a className={className} href={href} aria-label={label} download>{children}</a>;
   return <Act aria-label={label} className={className.replace(/^btn ?/, '')} run={async () => { const r = await send(href); if (!r.ok) throw new ApiError((await r.json().catch(() => ({}))).error ?? 'That file could not be opened.', r.status); const d = r.headers.get('content-disposition') ?? '', m = /filename\*=UTF-8''([^;]+)/.exec(d)?.[1], n = m ? decodeURIComponent(m) : (/filename="([^"]+)"/.exec(d)?.[1] ?? 'file'), a = document.createElement('a'), u = URL.createObjectURL(await r.blob()); a.href = u; a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60_000); }}>{children}</Act>;
 }
-export async function api<T = any>(url: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+/** What an administrator left switched on for this person. The server refuses the rest anyway; here it is only hidden. */
+let allowed: Record<string, boolean> = {};
+export const setAllowed = (f: Record<string, boolean>) => { allowed = f; };
+export const can = (feature: string) => allowed[feature] !== false;
+export const If = ({ f, children }: { f: string; children: ReactNode }) => (can(f) ? <>{children}</> : null);
+export async function api<T = any>(url: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', extra: Record<string, string> = {}): Promise<T> {
   let r: Response;
-  try { r = await send('/api' + url, { method, headers: { 'x-suprasuta': '1', ...(body !== undefined && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}) }, body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body) }); }
+  try { r = await send('/api' + url, { method, headers: { 'x-suprasuta': '1', ...extra, ...(body !== undefined && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}) }, body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body) }); }
   catch { throw new ApiError('The app is not answering. Check that its window is still open.', 0); }
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && !/^\/(login|session)/.test(url)) location.reload();
+  if (r.status === 401 && !/^\/(login|session|admin)/.test(url)) location.reload();
   if (!r.ok) throw new ApiError(j.error ?? 'Something went wrong.', r.status);
   return j;
 }

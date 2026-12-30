@@ -37,6 +37,12 @@ export function markChoice(options: Option[], index: number): Marking {
   const ok = !!chosen?.correct;
   return { score: ok ? 100 : 0, category: ok ? 'full' : 'wrong', certainty: 'high', points: [], misconceptions: [], strength: ok ? chosen.why : '', improve: ok ? 'Choosing shows you recognise the idea. Explaining it in your own words shows you understand it.' : chosen?.why ?? '', parts: { correctness: ok ? 100 : 0 }, copied: false, bookNote: null, by: 'answer key', switched: null, notice: ok ? null : `The right choice was: ${right.text}` };
 }
+/** Several right choices, as many exams ask. Every one must be found and nothing wrong added; anything less earns part of the score. */
+export function markChoices(options: Option[], picked: number[]): Marking {
+  const mine = new Set(picked), right = options.filter((o) => o.correct), hit = options.filter((o, i) => o.correct && mine.has(i)).length, extra = options.filter((o, i) => !o.correct && mine.has(i)), all = hit === right.length && !extra.length;
+  const score = all ? 100 : Math.max(0, Math.round((100 * (hit - extra.length)) / right.length)), left = options.filter((o, i) => o.correct && !mine.has(i));
+  return { score, category: all ? 'full' : score > 0 ? 'partial' : 'wrong', certainty: 'high', points: [], misconceptions: [], strength: all ? 'You found every right choice and nothing else.' : hit ? `You found ${hit} of ${right.length}.` : '', improve: all ? 'Choosing shows you recognise the idea. Explaining it in your own words shows you understand it.' : extra[0]?.why ?? (left[0] ? `Also right: ${left[0].text}` : ''), parts: { correctness: score }, copied: false, bookNote: null, by: 'answer key', switched: null, notice: all ? null : `The right choices were: ${right.map((o) => o.text).join('; ')}` };
+}
 const nothing = (improve: string, by = 'rules'): Marking => ({ score: null, category: 'insufficient', certainty: 'high', points: [], misconceptions: [], strength: '', improve, parts: {}, copied: false, bookNote: null, by, switched: null, notice: null });
 
 export async function markWritten(router: Router, profile: string, mode: AiMode, q: ToMark, opts: { avoid?: string; useAi: boolean; dispute?: string }): Promise<Marking> {

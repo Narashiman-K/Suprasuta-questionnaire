@@ -6,7 +6,7 @@ export function overlap(part: string, whole: string) { const w = new Set(content
 export function similar(a: string, b: string) { const x = new Set(contentWords(a)), y = new Set(contentWords(b)); const i = [...x].filter((w) => y.has(w)).length; return i / (x.size + y.size - i || 1); }
 export const sentences = (t: string) => t.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
 // Book and learner text is always wrapped as data. Anything that looks like our own wrapper is removed so it cannot close the wrapper early.
-export const asData = (t: string) => t.replace(/<\/?\s*(source|answer|question|instructions|system|points|concept|learner)[^>]*>/gi, ' ').trim();
+export const asData = (t: string) => t.replace(/<\/?\s*(source|answer|question|instructions|system|points|concept|learner|style|number_of_questions)[^>]*>/gi, ' ').trim();
 // Share of the answer's 5-word phrases that also appear in the book: high means copied, not explained.
 export function copied(answer: string, source: string, n = 5) {
   const sh = (w: string[]) => w.length < n ? [] : Array.from({ length: w.length - n + 1 }, (_, i) => w.slice(i, i + n).join(' '));

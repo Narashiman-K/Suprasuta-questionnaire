@@ -21,6 +21,8 @@ export class Study {
     if (!q) throw new NotFound('Question not found.'); return q;
   }
   source(concept: string) { return this.db.all('SELECT u.id, u.page, u.heading, u.text FROM concept_units cu JOIN units u ON u.id=cu.unit_id WHERE cu.concept_id=? ORDER BY u.page, u.idx', concept); }
+  /** The whole question as an examiner needs it. A question of a scenario makes no sense without its situation. */
+  asked(q: Row) { const c = q.origin === 'case' ? this.db.one('SELECT c.role, c.situation, c.facts FROM case_questions cq JOIN cases c ON c.id=cq.case_id WHERE cq.question_id=?', q.id) : null; return c ? `Situation: ${c.role ? `You are ${c.role}. ` : ''}${c.situation}\n${(JSON.parse(c.facts) as string[]).map((f) => `- ${f}`).join('\n')}\n\nQuestion: ${q.prompt}` : q.prompt as string; }
   sourceText(concept: string) { return this.source(concept).map((u) => u.text).join('\n').slice(0, 5000); }
 
   states(profile: string, doc?: string): Map<string, Mastery> {
@@ -53,7 +55,7 @@ export class Study {
 
   concepts(profile: string, doc: string) {
     const st = this.states(profile, doc);
-    const qs = new Map(this.db.all("SELECT concept_id, count(*) n FROM questions WHERE document_id=? AND status='active' AND origin<>'teach' GROUP BY concept_id", doc).map((r) => [r.concept_id, r.n]));
+    const qs = new Map(this.db.all("SELECT concept_id, count(*) n FROM questions WHERE document_id=? AND status='active' AND origin NOT IN ('teach','case') GROUP BY concept_id", doc).map((r) => [r.concept_id, r.n]));
     const miss = this.db.all('SELECT m.* FROM misconceptions m JOIN concepts c ON c.id=m.concept_id WHERE c.document_id=? AND m.resolved=0', doc);
     return this.db.all('SELECT c.*, s.due FROM concepts c LEFT JOIN schedule s ON s.concept_id=c.id WHERE c.document_id=? ORDER BY c.idx', doc).map((c) => ({ id: c.id, name: c.name, statement: c.statement, kind: c.kind, importance: c.importance, page: c.page, origin: c.origin, flag: c.flag, flagNote: c.flag_note, due: c.due, questions: qs.get(c.id) ?? 0, beliefs: miss.filter((m) => m.concept_id === c.id).map((m) => ({ id: m.id, belief: m.belief, times: m.times })), mastery: st.get(c.id)! }));
   }
@@ -79,7 +81,7 @@ export class Study {
   savedSet(profile: string, doc: string | undefined, which: Which = 'all', levels: number[] | null = null): Row[] {
     const rows = this.db.all(`SELECT q.*, c.idx cidx, d.created_at dat, (SELECT max(at) FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id) last,
       (SELECT category FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id ORDER BY at DESC LIMIT 1) cat, (SELECT revealed FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id ORDER BY at DESC LIMIT 1) seen
-      FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE d.profile_id=? ${doc ? 'AND d.id=?' : ''} AND q.status='active' AND q.origin NOT IN ('tutor','teach')`, ...(doc ? [profile, doc] : [profile]));
+      FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE d.profile_id=? ${doc ? 'AND d.id=?' : ''} AND q.status='active' AND q.origin NOT IN ('tutor','teach','case')`, ...(doc ? [profile, doc] : [profile]));
     return rows.filter((q) => (!levels || levels.includes(q.level)) && (which === 'all' || (which === 'bookmarked' ? q.bookmarked : which === 'unanswered' ? !q.last : q.last && (q.seen || !GOOD.has(q.cat)))));
   }
   #again(profile: string, o: Pick) {
@@ -118,7 +120,7 @@ export class Study {
     const need: { doc: string; id: string; levels: number[] }[] = [];
     let pick: Row | null = null;
     for (const w of wanted) {
-      const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' AND origin<>'teach' ORDER BY level, created_at", w.c.id); // a teaching conversation has its own place
+      const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' AND origin NOT IN ('teach','case') ORDER BY level, created_at", w.c.id); // a teaching conversation and a scenario have their own places
       const missing = w.levels.filter((l) => !qs.some((q) => q.level === l));
       if (missing.length && need.length < 6) need.push({ doc: w.c.document_id, id: w.c.id, levels: missing });
       if (pick) { if (need.length >= 6) break; continue; }

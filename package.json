@@ -1,6 +1,6 @@
 {
   "name": "suprasuta-questionnaire",
-  "version": "20261229.3.0",
+  "version": "20261230.4.0",
   "private": true,
   "type": "module",
   "description": "Turns books and documents into evidence of understanding and retention.",
@@ -19,6 +19,7 @@
     "test:e2e": "node tests/e2e/run.ts",
     "test:web": "node tests/e2e/web.ts",
     "test:e2e:teach": "node tests/e2e/teach.ts",
+    "test:e2e:admin": "node tests/e2e/admin.ts",
     "test:e2e:more": "node tests/e2e/more.ts",
     "check": "npm run typecheck && npm test"
   },

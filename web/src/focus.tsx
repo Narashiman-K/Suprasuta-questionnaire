@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Act, api, DIFF, go, Loading, say, useData, sure } from './lib.tsx';
+import { can, Act, api, DIFF, go, Loading, say, useData, sure } from './lib.tsx';
 import { PULLS, RESEARCH, TRICKS, WEEKS } from './focus-content.ts';
 import { recall, remember, takeResume } from './remember.ts';
 import { Drill, DRILLS, Pull, Trends, useDrills } from './train.tsx';
@@ -13,15 +13,15 @@ type Rule = { when: string; then: string };
 type Plan = { why: string; minutes: number; rules: Rule[]; actions: number[]; startedAt: string };
 const TABS = [['today', 'Today'], ['train', 'Exercises'], ['tricks', 'Distractions'], ['progress', 'Progress']];
 export function FocusHome({ tab = 'today' }: { tab?: string }) {
-  const r = useData('/focus'), p = useData('/practise'), dr = useDrills(), [drill, setDrill] = useState<string | null>(null), top = useRef<HTMLDivElement>(null);
+  const r = useData('/focus'), books = useData(can('learn') ? '/practise' : null), p = can('learn') ? books : { data: { documents: [] as any[] }, error: undefined }, dr = useDrills(), [drill, setDrill] = useState<string | null>(null), top = useRef<HTMLDivElement>(null);
   if (!r.data || !p.data || !dr.data) return <Loading error={r.error || p.error || dr.error} />;
   const f = r.data, plan: Plan | null = f.plan, put = async (x: Partial<Plan> & { restart?: boolean }) => { await api('/focus/plan', { why: '', minutes: 10, rules: [], actions: [], ...plan, startedAt: undefined, ...x }, 'PUT'); await r.load(); };
   const addRule = async (x: Rule) => { if (plan?.rules.some((y) => y.when === x.when)) throw new Error('That is already in your plan.'); await put({ rules: [...(plan?.rules ?? []), x].slice(-12) }); say('Added to your plan.'); };
   if (drill) return <div ref={top}><Drill kind={drill} docs={p.data.documents} leave={() => { setDrill(null); void dr.load(); void r.load(); }} /></div>;
   return <><header className="head"><div><h1>Focus</h1><p>Take your attention back, a little more each day.</p></div></header><div className="stack">
     <div className="seg" role="tablist" aria-label="Focus views">{TABS.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => go(`focus/${k}`)}>{n}</button>)}</div>
-    {tab === 'today' && <>{plan ? <Today f={f} plan={plan} put={put} drill={setDrill} /> : <SetUp put={put} />}<Start docs={p.data.documents} next={f.next} /></>}
-    {tab === 'train' && <><p className="soft">Short exercises that train noticing and returning. Do one before you study.</p><div className="grid">{Object.entries(DRILLS).filter(([, d]) => d.group === 'focus' || d.group === 'settle').map(([k, d], i) => <section key={k} className={`card lift ${['teal', 'blue', 'violet', 'teal', 'violet', 'green', 'gold'][i]}`}><h2>{d.name}</h2><p>{d.what}</p><p className="faint">{d.time}</p><button className="btn main" onClick={() => setDrill(k)}>Start</button></section>)}</div><Research /></>}
+    {tab === 'today' && <>{plan ? <Today f={f} plan={plan} put={put} drill={setDrill} /> : <SetUp put={put} />}{can('learn') && <Start docs={p.data.documents} next={f.next} />}</>}
+    {tab === 'train' && <><p className="soft">Short exercises that train noticing and returning. Do one before you study.</p><div className="grid">{Object.entries(DRILLS).filter(([, d]) => d.group === 'focus' || (d.group === 'settle' && can('brain'))).map(([k, d], i) => <section key={k} className={`card lift ${['teal', 'blue', 'violet', 'teal', 'violet', 'green', 'gold'][i]}`}><h2>{d.name}</h2><p>{d.what}</p><p className="faint">{d.time}</p><button className="btn main" onClick={() => setDrill(k)}>Start</button></section>)}</div><Research /></>}
     {tab === 'tricks' && <Tricks f={f} plan={plan} add={addRule} put={put} />}
     {tab === 'progress' && <><History r={r} /><section className="card teal"><h2>Exercises</h2><Trends drills={dr.data} /></section></>}</div></>;
 }
@@ -35,7 +35,7 @@ function SetUp({ put }: { put: (x: any) => Promise<void> }) {
     <div><Act className="main" disabled={then.trim().length < 2} run={() => put({ why, minutes: m, rules: [{ when: rule[2], then: then.trim() }] })}>Begin day 1</Act></div></section>;
 }
 function Today({ f, plan, put, drill }: { f: any; plan: Plan; put: (x: any) => Promise<void>; drill: (k: string) => void }) {
-  const day = Math.max(1, f.day), w = WEEKS[Math.min(3, Math.floor((day - 1) / 7))], action = w.days[(day - 1) % 7], did = plan.actions.includes(day), kind = ['breath', 'settle', 'hold', 'gaze', 'watch'][(day - 1) % 5], Tick = ({ ok }: { ok: boolean }) => <span className="tick" role="img" aria-label={ok ? 'Done' : 'Not done yet'} data-ok={ok}>{ok ? '✓' : ''}</span>;
+  const day = Math.max(1, f.day), w = WEEKS[Math.min(3, Math.floor((day - 1) / 7))], action = w.days[(day - 1) % 7], did = plan.actions.includes(day), warm = can('brain') ? ['breath', 'settle', 'hold', 'gaze', 'watch'] : ['breath', 'hold', 'watch'], kind = warm[(day - 1) % warm.length], Tick = ({ ok }: { ok: boolean }) => <span className="tick" role="img" aria-label={ok ? 'Done' : 'Not done yet'} data-ok={ok}>{ok ? '✓' : ''}</span>;
   return <section className="card teal stack"><h2>Day {day} of 28: {w.title}</h2><p>{w.idea}</p>{plan.why && <p className="soft">You said: “{plan.why}”</p>}
     <ul className="list"><li className="row"><Tick ok={f.warmedUp} /><div className="grow"><span className="name">Warm up: {DRILLS[kind].name}</span><div className="faint">{DRILLS[kind].time}</div></div><button className="btn small" onClick={() => drill(kind)}>{f.warmedUp ? 'Again' : 'Start'}</button></li>
       <li className="row"><Tick ok={f.doneToday} /><div className="grow"><span className="name">One focus session, about {f.next.minutes} minutes</span><div className="faint">{f.next.why}</div></div></li>

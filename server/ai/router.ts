@@ -12,7 +12,7 @@ export class NoAiError extends Error {
   constructor(message: string, retryAt: number, none = false) { super(message); this.retryAt = retryAt; this.none = none; }
 }
 type Factory = (provider: string, model: string, key: string | null, base?: string) => LLM;
-const HOUR = 3_600_000, PERSON = new Set(['mark', 'second_mark', 'tutor', 'options', 'teach']);
+const HOUR = 3_600_000, PERSON = new Set(['mark', 'second_mark', 'tutor', 'options', 'teach', 'case']);
 
 export class Router {
   db: Db; #master: Buffer; #make: Factory; #down = new Map<string, number>(); #ollama = { at: 0, models: [] as string[] };
@@ -46,7 +46,10 @@ export class Router {
   openHere(blob: string, name: string) { return decryptSecret(blob, this.#master, name); }
   keyOf(r: Row) { return decryptSecret(r.blob, this.#master, `${r.profile_id}:${r.provider}:${r.id}`); }
   // Keys that may be used without asking again: switched on, valid, and either free or explicitly allowed to cost money.
+  /** Set by the app: whether an administrator allows cloud AI for this person. Asked here, so that no feature can forget it. */
+  cloudFor: (profile: string) => boolean = () => true;
   usable(profile: string, purpose = ''): Row[] {
+    if (!this.cloudFor(profile)) return [];
     const rows = this.db.all("SELECT * FROM api_keys WHERE profile_id=? AND enabled=1 AND state<>'invalid' ORDER BY priority", profile).filter((r) => r.allow_paid || isFree(r.provider, r.model));
     if (this.setting(profile, 'prefer', 'free') === 'free') rows.sort((a, b) => Number(isFree(b.provider, b.model)) - Number(isFree(a.provider, a.model)) || a.priority - b.priority);
     // Automatic order also matches the model to the job. In Manana's tests the small Gemini model marked noticeably worse than Groq's,
@@ -118,7 +121,7 @@ export class Router {
       try { const value = await llm.ask(ask); this.#record(profile, llm, purpose); return { value, by: llm.id, provider: 'ollama', switched: problems.join('; ') || null }; }
       catch (e) { if (!(e instanceof AiError)) throw e; problems.push(`Ollama: ${e.message}`); retryAt = Math.min(retryAt, Date.now() + 120_000); any = true; }
     }
-    if (!any && !problems.length) throw new NoAiError(mode === 'private' ? 'Ollama is not running on this computer.' : 'No AI is set up yet.', 0, true);
+    if (!any && !problems.length) throw new NoAiError(mode === 'private' ? 'Ollama is not running on this computer.' : this.cloudFor(profile) ? 'No AI is set up yet.' : 'Cloud AI is switched off by your administrator, and Ollama is not running on this computer.', 0, true);
     throw new NoAiError(`No AI is available just now. ${problems.join('; ')}.`, Number.isFinite(retryAt) ? retryAt : Date.now() + 300_000);
   }
   #record(profile: string, llm: LLM, purpose: string) {

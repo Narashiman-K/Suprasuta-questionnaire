@@ -118,3 +118,10 @@ details summary { cursor: pointer; font-weight: 600; color: var(--ink-soft) } de
 .talk { display: grid; gap: .7rem } .said { max-width: min(88%, 38rem); padding: .6rem .9rem; border-radius: 16px 16px 16px 4px; background: color-mix(in oklab, var(--hue) 12%, var(--raised)); border: 1px solid color-mix(in oklab, var(--hue) 35%, var(--line)); justify-self: start; overflow-wrap: anywhere } .said p { margin: .1rem 0 0 }
 .said[data-who=you] { justify-self: end; border-radius: 16px 16px 4px 16px; background: var(--paper); border-color: var(--line-strong) }
 .marks { width: 100%; height: auto; display: block; overflow: visible } .marks text { font-size: 11px; fill: var(--ink-faint) }
+
+/* Scenarios: the situation stays beside the question on a wide screen and folds away above it on a phone. */
+.case { display: grid; gap: 1.1rem; max-width: 74rem; margin: 0 auto } .case aside { align-self: start } .case aside summary { min-height: 0 } .facts { margin: .6rem 0 0; padding-left: 1.2rem } .facts li { margin: .25rem 0 }
+@media (min-width: 960px) { .case { grid-template-columns: minmax(19rem, 5fr) 8fr } .case aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto } }
+.opt.style { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; cursor: pointer } .opt.style input { margin-top: .3rem } .opt[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+/* Admin control */
+.admin { max-width: 62rem; margin: 0 auto } .switch { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between } .switch .grow { min-width: min(100%, 17rem) } .code { font: 700 1.25rem/1.6 ui-monospace, Consolas, monospace; letter-spacing: .06em; overflow-wrap: anywhere; user-select: all }
