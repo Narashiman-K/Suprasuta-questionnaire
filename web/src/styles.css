@@ -114,3 +114,7 @@ details summary { cursor: pointer; font-weight: 600; color: var(--ink-soft) } de
 /* the line at the bottom right of every page */
 .foot { max-width: 80rem; margin: .5rem auto 0; padding: 0 .8rem; text-align: right; font-size: .74rem; color: var(--ink-soft) } .terms h3 { margin: .4rem 0 0 }
 @media (max-width: 46rem) { .foot { padding-bottom: 5.4rem } }
+/* teaching it back */
+.talk { display: grid; gap: .7rem } .said { max-width: min(88%, 38rem); padding: .6rem .9rem; border-radius: 16px 16px 16px 4px; background: color-mix(in oklab, var(--hue) 12%, var(--raised)); border: 1px solid color-mix(in oklab, var(--hue) 35%, var(--line)); justify-self: start; overflow-wrap: anywhere } .said p { margin: .1rem 0 0 }
+.said[data-who=you] { justify-self: end; border-radius: 16px 16px 4px 16px; background: var(--paper); border-color: var(--line-strong) }
+.marks { width: 100%; height: auto; display: block; overflow: visible } .marks text { font-size: 11px; fill: var(--ink-faint) }

@@ -41,6 +41,8 @@ export class FakeAi {
     return { points: pts.map((id) => ({ id, verdict: bad ? 'wrong' : half ? 'partial' : 'shown', evidence: ['S1'], note: 'a note' })), reasoning: bad ? 0 : 3, clarity: 3, application: 3, misconceptions: bad ? [{ belief: 'You think it runs only in the cloud.', evidence: ['S1'] }] : [], strength: 'Good.', improve: 'More.', certainty: 'high', learner_may_be_right: false, book_note: '' };
   }
   tutor() { return { simple: 'A simpler way to see it.', analogy: 'Like a kitchen at home.', question: 'Where does it run?', answer: 'Locally', points: ['It runs locally'], hint: 'Think place.' }; }
+  /** The curious beginner of teach-back. */
+  beginner(user: string) { const n = (user.match(/<learner>/g) ?? []).length; return n >= 3 ? { understood: 'So it is something you run yourself.', question: '', kind: 'none', enough: true } : { understood: 'So it is something you run yourself.', question: ['', 'Why would anybody want that?', 'Does it still happen in the dark?'][n], kind: 'missing', enough: false }; }
   options() { return { options: [1, 2, 3, 4].map((n) => ({ text: `Choice ${n}`, correct: n === 2, why: 'w' })) }; }
 }
 export class FakeVoice extends LocalWhisper { heard = 0; override ready() { return true; } override async transcribe() { this.heard++; return 'You run it on machines that you own and manage it from the cloud.'; } }

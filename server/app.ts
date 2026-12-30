@@ -24,6 +24,7 @@ import type { Marking, Option } from './learn/types.ts';
 import { SignIn, type SignInProvider } from './oauth.ts';
 import { checkKeyShape, checkPassword, hashPassword, redact, sha, token } from './secrets.ts';
 import { NotFound, Study } from './study.ts';
+import { teachRoutes } from './teach.ts';
 import { Reminders, taskRoutes } from './tasks.ts';
 import { soundRoutes } from './sounds.ts';
 import { EdgeSpeaker, guideOf, speechRoutes, VOICE, whisperOf, type Speaker } from './speech.ts';
@@ -160,7 +161,7 @@ export async function buildApp(d: Deps) {
   // ---------- settings and AI
   const Settings = z.object({ difficulty: z.enum(DIFFICULTIES as [string, ...string[]]), dailyTokens: z.number().int().min(10_000).max(50_000_000), ollamaModel: z.string().max(100), ollamaFallback: z.boolean(), prefer: z.enum(['free', 'order']), theme: z.enum(['auto', 'light', 'dark']), voice: z.enum(['whisper-small', 'whisper-base', 'cloud']), toasts: z.boolean(), affirmations: z.array(z.string().trim().min(1).max(200)).max(30), guideVoice: z.string().refine(isNarrator), whisperVoice: z.string().refine((v) => !v || isNarrator(v) || VOICE.test(v)), allowRelay: z.boolean(),
     weights: z.object({ correctness: z.number().min(0).max(100), coverage: z.number().min(0).max(100), reasoning: z.number().min(0).max(100), clarity: z.number().min(0).max(100), application: z.number().min(0).max(100) }).refine((w) => w.correctness + w.coverage > 0) }).partial();
-  app.get('/api/settings', async (req) => { const x: any = { allowRelay: false, difficulty: 'adaptive', dailyTokens: 300_000, ollamaModel: '', ollamaFallback: false, prefer: 'free', theme: 'auto', voice: 'whisper-small', toasts: true, affirmations: [], guideVoice: HEART, whisperVoice: '', ...Object.fromEntries(db.all("SELECT key, value FROM settings WHERE profile_id=? AND key NOT LIKE 'library%' AND key<>'focusPlan'", req.profile).map((r) => [r.key, JSON.parse(r.value)])), weights: study.weights(req.profile) }; x.guideVoice = guideOf(x.guideVoice); x.whisperVoice = whisperOf(x.whisperVoice); return x; });
+  app.get('/api/settings', async (req) => { const x: any = { allowRelay: false, difficulty: 'adaptive', dailyTokens: 300_000, ollamaModel: '', ollamaFallback: false, prefer: 'free', theme: 'auto', voice: 'whisper-small', toasts: true, affirmations: [], guideVoice: HEART, whisperVoice: '', ...Object.fromEntries(db.all("SELECT key, value FROM settings WHERE profile_id=? AND key NOT LIKE 'library%' AND key NOT LIKE 'list:%' AND key<>'focusPlan'", req.profile).map((r) => [r.key, JSON.parse(r.value)])), weights: study.weights(req.profile) }; x.guideVoice = guideOf(x.guideVoice); x.whisperVoice = whisperOf(x.whisperVoice); return x; });
   app.put('/api/settings', async (req) => { for (const [k, v] of Object.entries(Settings.parse(req.body))) db.run('INSERT INTO settings VALUES(?,?,?) ON CONFLICT(profile_id,key) DO UPDATE SET value=excluded.value', req.profile, k, JSON.stringify(v)); return { ok: true }; });
   app.get('/api/ai', async (req) => ({
     providers: Object.values(PROVIDERS).map(({ freeModel: _f, baseUrl: _b, api: _a, ...p }) => p), ollama: await router.ollamaModels(), usedToday: router.usedToday(req.profile),
@@ -360,6 +361,7 @@ export async function buildApp(d: Deps) {
     if (!b.again) jobs.continueIfReady(req.profile, q.document_id);
     return after(req, db.one('SELECT q.*, c.flag, c.flag_note, d.edition_choice FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE q.id=?', q.id)!, m, id);
   });
+  teachRoutes(app, { study, router, jobs, lib, after });
   const ownAttempt = (req: FastifyRequest) => { const a = db.one('SELECT * FROM attempts WHERE id=? AND profile_id=?', (req.params as any).id, req.profile); if (!a) throw new NotFound('Answer not found.'); return a; };
   // A second examiner, from a different provider when there is one, marks again without being told the first mark. A dispute can never lower a mark.
   app.post('/api/attempts/:id/dispute', async (req) => {
@@ -460,7 +462,7 @@ export async function buildApp(d: Deps) {
   app.addHook('onResponse', async (req, reply) => { if (req.profile && req.method !== 'GET' && reply.statusCode < 400) folder.touch(req.profile); });
   // ---------- brain training. Nothing here uses AI or touches mastery.
   const brainRow = (req: FastifyRequest) => { const r = db.one('SELECT * FROM brain WHERE id=? AND profile_id=?', (req.params as any).id, req.profile); if (!r) throw new NotFound('That is not here any more.'); return r; };
-  app.get('/api/brain', async (req) => { const t = study.clock(); return db.all('SELECT id, kind, data, due, at FROM brain WHERE profile_id=? ORDER BY at', req.profile).map((r) => ({ ...r, data: JSON.parse(r.data), isDue: !!r.due && Date.parse(r.due) <= t })); });
+  app.get('/api/brain', async (req) => { const t = study.clock(); return db.all('SELECT id, kind, data, due, at FROM brain WHERE profile_id=? AND kind NOT IN (\'teach\',\'attach\') ORDER BY at', req.profile).map((r) => ({ ...r, data: JSON.parse(r.data), isDue: !!r.due && Date.parse(r.due) <= t })); });
   app.post('/api/brain', async (req) => {
     const b = BrainIn.parse(req.body); if (db.one('SELECT count(*) n FROM brain WHERE profile_id=?', req.profile)!.n >= 5000) throw new Bad('There are too many saved items. Delete some first.');
     const id = newId(), at = new Date(study.clock()), due = b.kind === 'picture' || b.kind === 'route' ? new Date(+at + 86_400_000).toISOString() : null; db.insert('brain', { id, profile_id: req.profile, kind: b.kind, data: JSON.stringify(b.data), due, at: at.toISOString() }); return { id };

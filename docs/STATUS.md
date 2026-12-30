@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 29 December 2026. Version 20261229.2.3 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
+Last updated: 29 December 2026. Version 20261229.3.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
 
 ## Done
 | Area | What works |
@@ -19,6 +19,7 @@ Last updated: 29 December 2026. Version 20261229.2.3 (yyyymmdd.main.minor), The 
 | Your own location | Choose where books are kept and move them there |
 | Browser memory | IndexedDB holds settings, file locations and your place in a session, never content |
 | Phones | Every screen checked at 360 pixels wide |
+| Teach it back | A beginner asks about the learner's own explanation, by text or voice; up to six turns; questions that give the answer away are refused by code; report, proof, revision date; works without AI at recall level |
 | Tutoring | Simpler explanation, analogy, easier question, return to the original |
 | Memory | FSRS revision queue, adjustable dates, knowledge gaps, coverage map |
 | AI | 18 providers, several keys each, encrypted, failover, daily limit, paid use off by default; Ollama and a built-in engine need no key |
@@ -26,7 +27,7 @@ Last updated: 29 December 2026. Version 20261229.2.3 (yyyymmdd.main.minor), The 
 ## Tested
 | Check | Result |
 |---|---|
-| Automated tests (Windows and Linux) | 103 of 103 |
+| Automated tests (Windows and Linux) | 126 of 126 |
 | Full journey in Edge on the Surface, with accessibility checks | Passed |
 | Live marking, Groq gpt-oss-120b | 7 of 7 sample answers as expected, in three runs |
 | Live marking, Ollama qwen3:8b on the Surface | First 6 of 7 as expected, about 30 seconds each; the run was cut off before the seventh |
@@ -47,9 +48,10 @@ Seven sample answers are a sanity check, not proof of marking accuracy. Real ans
 ## Pending
 | Phase | Items |
 |---|---|
-| Deeper learning | Teach-back conversation, prerequisites, blank-page recall, spot the change, guess before reading, then and now |
-| Finish | Analytics over time, text recognition for scans, tables and figures, import of an export |
-| Later | GitHub, web hosting, other languages, Windows and Android apps, links between books |
+| Deeper learning | Blank-page recall, prerequisites, guess before reading, spot the change, then and now |
+| Books | Text recognition for scans, tables and figures, links between books, other languages |
+| Release | Microsoft Store packages and listing, legal reading of the terms, Android app |
+| Needs the owner | Google Drive on the web: a Google client ID in Vercel (docs/WEB-SETUP.md) |
 
 ## Known limits
 - Focus training builds habits that research supports on average. It does not measure or promise general brain power.

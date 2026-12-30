@@ -12,7 +12,7 @@ export class NoAiError extends Error {
   constructor(message: string, retryAt: number, none = false) { super(message); this.retryAt = retryAt; this.none = none; }
 }
 type Factory = (provider: string, model: string, key: string | null, base?: string) => LLM;
-const HOUR = 3_600_000, PERSON = new Set(['mark', 'second_mark', 'tutor', 'options']);
+const HOUR = 3_600_000, PERSON = new Set(['mark', 'second_mark', 'tutor', 'options', 'teach']);
 
 export class Router {
   db: Db; #master: Buffer; #make: Factory; #down = new Map<string, number>(); #ollama = { at: 0, models: [] as string[] };

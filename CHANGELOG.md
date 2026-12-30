@@ -2,6 +2,15 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261229.3.0
+- Teach it back: explain an idea, in writing or by voice, to a complete beginner who asks what is still unclear. The beginner never gives the answer away: a question that would is thrown out by the app, whatever the AI wrote. The report shows what was clear at once, what needed a question, what is missing, and what the beginner took away. It counts as proof of understanding, like any explanation in your own words, and sets the next revision. It works without AI too, with simpler questions, and then confirms recall at most.
+- An unfinished conversation is kept and can be carried on, also on another device.
+- To do: files on a task (kept in My files, To do); a task or all dated tasks and timed habits as calendar entries, so a phone can ring when the app is closed; a list shared with another profile in the same learning folder, once they agree; a list sent as a message.
+- Each concept shows its answers over time, and which of them were proof.
+- Progress reports can be shared as a file.
+- Fixed: renaming a to-do list did nothing in the Windows app.
+- No change to the database, so devices can be updated one at a time.
+
 ## 20261229.2.3
 - Gaze: affirmations are spoken in the normal voice, quietly and a little deeper, instead of being whispered.
 - A test stops the release if an AI key, a database, a key lock or a book is ever among the published files or in the built web pages.

@@ -13,6 +13,8 @@ Last updated: 29 December 2026
 - *The guidance voice.* It speaks on your own device, and nothing it says is sent anywhere. Only if you choose an online voice for affirmations in another language are those lines sent to Microsoft's voice service, which returns the sound.
 - *Your own cloud drive.* If you keep your learning in OneDrive or Google Drive, it is stored there under that company's policy. The web version asks for permission to read and save files there and uses only the folder you choose. We never receive the files or the permission.
 - *The website.* The web version keeps your learning in your browser and in the place you choose. Your AI keys go straight from your browser to the AI services. Only if you allow it do requests to services that refuse web pages pass through the website, which does not store them. The same holds for online voices, if you choose one.
+- *Calendars.* If you press Google Calendar or Outlook on a task, its title, note and date open in that company's website in your browser. The calendar file is made on your device and sent nowhere.
+- *Sharing.* A list is shown to another profile only after you share it and they agree. Messages and reports go only where you send them.
 - *Downloads.* A speech or voice model is fetched from Hugging Face only when you ask for it.
 
 **Removing your data.** Delete a profile in Settings, or delete the folder. Removing the app leaves the folder, so that you do not lose your learning by accident.

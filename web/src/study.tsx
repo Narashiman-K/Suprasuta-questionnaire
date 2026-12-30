@@ -3,9 +3,9 @@ import { dropResume, forget, recall, remember, type Session } from './remember.t
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Act, api, DIFF, go, LEVEL, say, StateChip, when } from './lib.tsx';
 
-const FELT = ['Just guessing', 'Not sure', 'Fairly sure', 'Certain'];
-const CAT: Record<string, [string, string]> = { full: ['Fully understood', 'var(--good)'], mostly: ['Mostly understood', '#1f9a96'], partial: ['Partly understood', '#d99a2b'], wrong: ['Misunderstood', 'var(--bad)'], insufficient: ['Not enough to judge', 'var(--ink-faint)'] };
-const VERDICT: Record<string, [string, string]> = { shown: ['Shown', 'var(--good)'], partial: ['Partly shown', 'var(--amber)'], missing: ['Missing', 'var(--ink-faint)'], wrong: ['Misunderstood', 'var(--bad)'], not_counted: ['Not counted', 'var(--accent-2)'] };
+export const FELT = ['Just guessing', 'Not sure', 'Fairly sure', 'Certain'];
+export const CAT: Record<string, [string, string]> = { full: ['Fully understood', 'var(--good)'], mostly: ['Mostly understood', '#1f9a96'], partial: ['Partly understood', '#d99a2b'], wrong: ['Misunderstood', 'var(--bad)'], insufficient: ['Not enough to judge', 'var(--ink-faint)'] };
+export const VERDICT: Record<string, [string, string]> = { shown: ['Shown', 'var(--good)'], partial: ['Partly shown', 'var(--amber)'], missing: ['Missing', 'var(--ink-faint)'], wrong: ['Misunderstood', 'var(--bad)'], not_counted: ['Not counted', 'var(--accent-2)'] };
 type P = { doc?: string; scope: 'new' | 'review' | 'gaps' | 'concept' | 'again'; concept?: string; which?: string; saveTokens?: boolean; prefs: any; reloadPrefs: () => void; resume?: Session | null; focus?: { title: string; onAnswer: () => void; onSkip: () => void; onEnd: () => void } };
 
 export function Study({ doc, scope, concept, which, saveTokens = false, prefs, resume: given, focus }: P) {

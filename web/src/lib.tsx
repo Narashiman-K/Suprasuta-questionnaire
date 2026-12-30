@@ -42,6 +42,12 @@ function box(words: string, now: string | null, yes: string): Promise<string | n
     d.showModal(); if (now !== null) i.select(); else no.focus();
   });
 }
+/** Hands something to whatever the device shares with: a message, a mail, another app. Where there is no such thing, words are copied and a file is saved. */
+export async function share(x: { title: string; text?: string; file?: File }): Promise<string> {
+  const d: ShareData = { title: x.title, ...(x.text ? { text: x.text } : {}), ...(x.file ? { files: [x.file] } : {}) }; if (navigator.canShare?.(d)) try { await navigator.share(d); return ''; } catch (e) { if ((e as Error).name === 'AbortError') return ''; }
+  if (x.file) { const a = document.createElement('a'), u = URL.createObjectURL(x.file); a.href = u; a.download = x.file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60_000); return 'Saved to your downloads. Attach it to a message or a mail.'; }
+  await navigator.clipboard.writeText(x.text ?? x.title); return 'Copied. Paste it into a message or a mail.';
+}
 export const askFor = (words: string, now: string) => box(words, now, 'Save');
 export const sure = async (words: string, yes = 'Yes') => (await box(words, null, yes)) !== null;
 export function useData<T = any>(url: string | null, every = 0) {

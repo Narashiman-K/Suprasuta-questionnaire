@@ -53,7 +53,7 @@ export class Study {
 
   concepts(profile: string, doc: string) {
     const st = this.states(profile, doc);
-    const qs = new Map(this.db.all("SELECT concept_id, count(*) n FROM questions WHERE document_id=? AND status='active' GROUP BY concept_id", doc).map((r) => [r.concept_id, r.n]));
+    const qs = new Map(this.db.all("SELECT concept_id, count(*) n FROM questions WHERE document_id=? AND status='active' AND origin<>'teach' GROUP BY concept_id", doc).map((r) => [r.concept_id, r.n]));
     const miss = this.db.all('SELECT m.* FROM misconceptions m JOIN concepts c ON c.id=m.concept_id WHERE c.document_id=? AND m.resolved=0', doc);
     return this.db.all('SELECT c.*, s.due FROM concepts c LEFT JOIN schedule s ON s.concept_id=c.id WHERE c.document_id=? ORDER BY c.idx', doc).map((c) => ({ id: c.id, name: c.name, statement: c.statement, kind: c.kind, importance: c.importance, page: c.page, origin: c.origin, flag: c.flag, flagNote: c.flag_note, due: c.due, questions: qs.get(c.id) ?? 0, beliefs: miss.filter((m) => m.concept_id === c.id).map((m) => ({ id: m.id, belief: m.belief, times: m.times })), mastery: st.get(c.id)! }));
   }
@@ -79,7 +79,7 @@ export class Study {
   savedSet(profile: string, doc: string | undefined, which: Which = 'all', levels: number[] | null = null): Row[] {
     const rows = this.db.all(`SELECT q.*, c.idx cidx, d.created_at dat, (SELECT max(at) FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id) last,
       (SELECT category FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id ORDER BY at DESC LIMIT 1) cat, (SELECT revealed FROM attempts a WHERE a.question_id=q.id AND a.profile_id=d.profile_id ORDER BY at DESC LIMIT 1) seen
-      FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE d.profile_id=? ${doc ? 'AND d.id=?' : ''} AND q.status='active' AND q.origin<>'tutor'`, ...(doc ? [profile, doc] : [profile]));
+      FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE d.profile_id=? ${doc ? 'AND d.id=?' : ''} AND q.status='active' AND q.origin NOT IN ('tutor','teach')`, ...(doc ? [profile, doc] : [profile]));
     return rows.filter((q) => (!levels || levels.includes(q.level)) && (which === 'all' || (which === 'bookmarked' ? q.bookmarked : which === 'unanswered' ? !q.last : q.last && (q.seen || !GOOD.has(q.cat)))));
   }
   #again(profile: string, o: Pick) {
@@ -118,7 +118,7 @@ export class Study {
     const need: { doc: string; id: string; levels: number[] }[] = [];
     let pick: Row | null = null;
     for (const w of wanted) {
-      const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' ORDER BY level, created_at", w.c.id);
+      const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' AND origin<>'teach' ORDER BY level, created_at", w.c.id); // a teaching conversation has its own place
       const missing = w.levels.filter((l) => !qs.some((q) => q.level === l));
       if (missing.length && need.length < 6) need.push({ doc: w.c.document_id, id: w.c.id, levels: missing });
       if (pick) { if (need.length >= 6) break; continue; }

@@ -6,12 +6,13 @@ import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { standing } from '../shared/habits.ts';
 import { AREAS, KEYS, show, total } from '../shared/measure.ts';
-import { type Db, type Row } from './db.ts';
+import { newId, type Db, type Row } from './db.ts';
 import { BrainIn, DRILL_KINDS } from './learn/brain.ts';
 import { safeName, type Library } from './library.ts';
 import { books, changesOf, days, dayShape, drillArea, drillName, habitsOf, masteryAt } from './progress.ts';
 import { nice, page, report } from './report.ts';
 import { NotFound } from './study.ts';
+import { TalkShape } from './teach.ts';
 import { dayOf, REPEATS, EVENTS } from './tasks.ts';
 
 class Refused extends Error { statusCode = 400; }
@@ -20,7 +21,9 @@ const one = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 export const cell = (v: unknown) => { let s = one(v); if (typeof v !== 'number' && /^[=+\-@]/.test(s)) s = "'" + s; return /[",]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
 const csv = (head: string[], rows: unknown[][]) => '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 const when = (iso: string) => `${dayOf(Date.parse(iso))} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
-export const MINE = 'My files', REPORTS = 'Reports', RECORDS = 'Records', BIN = 'Removed';
+/** Which file belongs to which task. The file itself is in My files, where the learner can see it. */
+const AttachShape = z.object({ task: z.string().max(60), path: z.string().max(1000), name: z.string().max(200) });
+export const MINE = 'My files', TASKS = 'To do', REPORTS = 'Reports', RECORDS = 'Records', BIN = 'Removed';
 type Column = { name: string; of: (r: Row) => unknown };
 /** The tables behind both the record browser and the files in Records. */
 const TABLES: Record<string, { name: string; file: string; sql: string; at: (r: Row) => string; cols: Column[]; drop?: string; note?: string }> = {
@@ -88,7 +91,14 @@ export function fileRoutes(app: FastifyInstance, db: Db, clock: () => number, fo
   app.put('/api/files/text', { bodyLimit: 4_000_000 }, async (req) => { const b = z.object({ path: z.string().max(1000), text: z.string().max(2_000_000), make: z.boolean().default(false) }).parse(req.body), x = at(req.profile, b.path, !b.make); if (!mine(x.rel) || !TEXT.has(path.extname(x.full).toLowerCase())) throw new Refused(`Only .md, .txt and .csv files in “${MINE}” can be edited here.`); if (b.make) { const dir = path.dirname(x.full), n = free(dir, clean(path.basename(x.full))); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, n), b.text, { flag: 'wx' }); return { name: n }; } writeFileSync(x.full + '.tmp', b.text); renameSync(x.full + '.tmp', x.full); return { ok: true }; });
   app.post('/api/files/upload', async (req) => { const x = at(req.profile, (req.query as any).path ?? MINE); if (!mine(x.rel) || !statSync(x.full).isDirectory()) throw new Refused(`Upload into “${MINE}”.`); const f = await req.file({ limits: { fileSize: 500_000_000 } }); if (!f) throw new Refused('Choose a file first.'); const n = free(x.full, clean(f.filename)), to = path.join(x.full, n); await pipeline(f.file, createWriteStream(to + '.tmp', { flags: 'wx' })); if (f.file.truncated) { rmSync(to + '.tmp', { force: true }); throw new Refused('That file is larger than 500 MB.'); } renameSync(to + '.tmp', to); return { name: n }; });
   app.post('/api/files/folder', async (req) => { const b = z.object({ path: z.string().max(1000), name: z.string().trim().min(1).max(100) }).parse(req.body), x = at(req.profile, b.path); if (!mine(x.rel)) throw new Refused(`Make folders inside “${MINE}”.`); const n = free(x.full, safeName(b.name, 80)); mkdirSync(path.join(x.full, n)); return { name: n }; });
-  app.post('/api/files/rename', async (req) => { const b = z.object({ path: z.string().max(1000), name: z.string().trim().min(1).max(150) }).parse(req.body), x = at(req.profile, b.path); change(x.rel); if (x.rel === `${MINE}/${BIN}`) throw new Refused('That folder is needed by the app.'); const dir = path.dirname(x.full), isDir = statSync(x.full).isDirectory(), old = path.extname(x.full), n = isDir ? safeName(b.name, 80) : clean(b.name.toLowerCase().endsWith(old.toLowerCase()) ? b.name : b.name + old), to = free(dir, n); renameSync(x.full, path.join(dir, to)); return { name: to }; });
+  app.post('/api/files/rename', async (req) => { const b = z.object({ path: z.string().max(1000), name: z.string().trim().min(1).max(150) }).parse(req.body), x = at(req.profile, b.path); change(x.rel); if (x.rel === `${MINE}/${BIN}`) throw new Refused('That folder is needed by the app.'); const dir = path.dirname(x.full), isDir = statSync(x.full).isDirectory(), old = path.extname(x.full), n = isDir ? safeName(b.name, 80) : clean(b.name.toLowerCase().endsWith(old.toLowerCase()) ? b.name : b.name + old), to = free(dir, n); renameSync(x.full, path.join(dir, to)); const now = path.dirname(x.rel) + '/' + to; for (const r of attached(req.profile)) if (r.path === x.rel || r.path.startsWith(x.rel + '/')) db.run('UPDATE brain SET data=? WHERE id=?', JSON.stringify({ task: r.task, name: r.name, path: now + r.path.slice(x.rel.length) }), r.id); return { name: to }; });
+  // ---------- files that belong to a task
+  const attached = (p: string, task?: string) => db.all("SELECT id, data FROM brain WHERE profile_id=? AND kind='attach' ORDER BY at", p).map((r) => ({ id: r.id as string, ...AttachShape.parse(JSON.parse(r.data)) })).filter((r) => !task || r.task === task);
+  const taskOf = (req: any) => { const id = (req.params as any).id; if (!db.one("SELECT 1 x FROM tasks WHERE id=? AND profile_id=? AND kind='task'", id, req.profile)) throw new NotFound('That task is not here any more.'); return id as string; };
+  app.get('/api/tasks/:id/files', async (req) => attached(req.profile, taskOf(req)).map((r) => { const f = path.join(folder.dir(req.profile), r.path), here = existsSync(f); return { id: r.id, name: r.name, path: r.path, here, size: here ? statSync(f).size : 0, image: !!IMAGE[path.extname(r.path).toLowerCase()] }; }));
+  app.post('/api/tasks/:id/files', async (req) => { const task = taskOf(req), f = await req.file({ limits: { fileSize: 500_000_000 } }); if (!f) throw new Refused('Choose a file first.'); if (attached(req.profile, task).length >= 20) throw new Refused('A task can hold 20 files.'); const dir = path.join(folder.dir(req.profile), MINE, TASKS); mkdirSync(dir, { recursive: true }); const n = free(dir, clean(f.filename)), to = path.join(dir, n); await pipeline(f.file, createWriteStream(to + '.tmp', { flags: 'wx' })); if (f.file.truncated) { rmSync(to + '.tmp', { force: true }); throw new Refused('That file is larger than 500 MB.'); } renameSync(to + '.tmp', to); db.insert('brain', { id: newId(), profile_id: req.profile, kind: 'attach', data: JSON.stringify({ task, path: `${MINE}/${TASKS}/${n}`, name: n }), at: new Date(clock()).toISOString() }); return { name: n }; });
+  // Taken off the last task that has it, the file moves to “Removed”, so nothing is lost by a slip.
+  app.delete('/api/tasks/:id/files/:file', async (req) => { const r = attached(req.profile, taskOf(req)).find((x) => x.id === (req.params as any).file); if (!r) throw new NotFound('That file is not here any more.'); db.run('DELETE FROM brain WHERE id=?', r.id); const base = folder.dir(req.profile), f = path.join(base, r.path); if (r.path.startsWith(`${MINE}/${TASKS}/`) && existsSync(f) && !attached(req.profile).some((x) => x.path === r.path)) { const bin = path.join(base, MINE, BIN); mkdirSync(bin, { recursive: true }); renameSync(f, path.join(bin, free(bin, path.basename(f)))); } return { ok: true }; });
   // Deleting moves things to “Removed”. Deleting them there is for good.
   app.post('/api/files/delete', async (req) => { const b = z.object({ path: z.string().max(1000) }).parse(req.body), x = at(req.profile, b.path); change(x.rel); const bin = path.join(x.base, MINE, BIN); if (x.full === bin) throw new Refused('That folder is needed by the app.'); if (x.full.startsWith(bin + path.sep)) { rmSync(x.full, { recursive: true, force: true }); return { gone: true }; } mkdirSync(bin, { recursive: true }); const n = free(bin, path.basename(x.full)); renameSync(x.full, path.join(bin, n)); return { gone: false }; });
   app.post('/api/files/open', async (req) => { const { execFile } = await import('node:child_process'); const d = folder.dir(req.profile); if (process.platform === 'win32' && !process.env.SQ_NO_OPEN) execFile('explorer.exe', [d], () => {}); return { path: d }; });
@@ -96,6 +106,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, clock: () => number, fo
   const Ask = z.object({ from: dayShape, to: dayShape, from2: dayShape.optional(), to2: dayShape.optional(), areas: z.array(z.string().max(20)).max(10).optional() }).refine((q) => q.from <= q.to && (!q.from2 || !q.to2 || q.from2 <= q.to2), 'The first day must come before the last.');
   const make = (p: string, q: z.infer<typeof Ask>) => report(db, p, db.one('SELECT name FROM profiles WHERE id=?', p)!.name, today(), q);
   app.post('/api/report', async (req) => ({ html: make(req.profile, Ask.parse(req.body)) }));
+  app.post('/api/report/page', async (req) => { const q = Ask.parse(req.body), name = `Progress ${q.from} to ${q.to}`; return { name, page: page(make(req.profile, q), name) }; });
   app.post('/api/report/save', async (req) => { const q = Ask.parse(req.body), d = path.join(folder.dir(req.profile), REPORTS), t = `Progress ${q.from} to ${q.to}`; mkdirSync(d, { recursive: true }); const n = free(d, t + '.html'); writeFileSync(path.join(d, n), page(make(req.profile, q), t)); return { name: n, path: `${REPORTS}/${n}` }; });
 
   // ---------- the record browser
@@ -110,7 +121,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, clock: () => number, fo
   const SHAPES: [string, string, z.ZodObject<any>][] = [
     ['drills', 'drills', z.object({ id, kind: z.enum([...DRILL_KINDS, 'recall'] as [string, ...string[]]), score: num.int().min(0).max(100), detail: s(2000), at: iso })],
     ['focus', 'focus', z.object({ id, planned: num.int(), started_at: iso, ended_at: iso.nullable(), active: num.int(), paused: num.int(), pauses: num.int(), answered: num.int(), skipped: num.int(), concentration: num.int().min(1).max(5).nullable(), reflection: s(10_000), distractions: s(100_000), goal: s(300).nullable(), goal_met: num.int().nullable(), urges: num.int() })],
-    ['brain', 'brain', z.object({ id, kind: s(20), data: s(20_000), card: s(3000).nullable(), due: iso.nullable(), at: iso })],
+    ['brain', 'brain', z.object({ id, kind: s(20), data: s(60_000), card: s(3000).nullable(), due: iso.nullable(), at: iso })],
     ['taskLists', 'task_lists', z.object({ id, name: s(60).min(1), at: iso })],
     ['tasks', 'tasks', z.object({ id, title: s(300).min(1), note: s(5000), important: flag, my_day: day.nullable(), due: day.nullable(), anchor: num.int().nullable(), remind_at: iso.nullable(), remind_on: z.enum(EVENTS).nullable(), ringing: num.int(), told: num.int(), repeat: z.enum(REPEATS).nullable(), steps: s(30_000), done_at: iso.nullable(), at: iso, kind: z.enum(['epic', 'story', 'task']), state: z.enum(['todo', 'doing']), rank: num })],
     ['habits', 'habits', z.object({ id, kind: z.enum(['build', 'break']), name: s(200).min(1), who: s(200), cue: s(250), place: s(120), tiny: s(200), pair: s(300), ease: s(300), reward: s(300), days: z.string().regex(/^[01]{7}$/), remind: s(5).nullable(), start: day, ended: day.nullable(), at: iso })],
@@ -124,7 +135,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, clock: () => number, fo
       for (const [key, t, shape] of SHAPES) for (const raw of list(key)) {
         const r = shape.safeParse(raw); if (!r.success) { bad++; continue; } const v = r.data as Row;
         if (t === 'days') { const o = json(v.data); if (!o || typeof o !== 'object' || !Object.values(o).every((x) => typeof x === 'number')) { bad++; continue; } db.run('INSERT OR IGNORE INTO days VALUES(?,?,?)', p, v.day, v.data); continue; }
-        if (has(t, v.id)) continue; if (['detail', 'reflection', 'distractions', 'steps', 'data'].some((k) => k in v && json(v[k]) === undefined) || (v.card && !json(v.card)?.due)) { bad++; continue; } if (t === 'brain' && !BrainIn.safeParse({ kind: v.kind, data: json(v.data) }).success) { bad++; continue; } if (t === 'tasks' && !Array.isArray(json(v.steps))) { bad++; continue; }
+        if (has(t, v.id)) continue; if (['detail', 'reflection', 'distractions', 'steps', 'data'].some((k) => k in v && json(v[k]) === undefined) || (v.card && !json(v.card)?.due)) { bad++; continue; } if (t === 'brain' && !(v.kind === 'teach' ? TalkShape.safeParse(json(v.data)) : v.kind === 'attach' ? AttachShape.safeParse(json(v.data)) : BrainIn.safeParse({ kind: v.kind, data: json(v.data) })).success) { bad++; continue; } if (t === 'tasks' && !Array.isArray(json(v.steps))) { bad++; continue; }
         db.insert(t, { ...v, profile_id: p } as any); added[key] = (added[key] ?? 0) + 1;
       }
       // Links between things are restored only where both ends are here and belong to this person.

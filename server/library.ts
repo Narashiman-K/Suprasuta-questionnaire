@@ -124,7 +124,7 @@ export class Library {
   }
   #summary(root: string, folder: string) {
     const k = path.join(root, folder), c = this.#cache.get(k); if (c && Date.now() - c.at < 30_000) return c.v;
-    const p = this.#read(root, folder), v = p && { folder, title: p.title, pages: p.pages, questions: p.questions.filter((q) => q.status === 'active' && q.origin !== 'tutor').length, concepts: p.concepts.length, hash: p.hash, owner: p.owner };
+    const p = this.#read(root, folder), v = p && { folder, title: p.title, pages: p.pages, questions: p.questions.filter((q) => q.status === 'active' && !['tutor', 'teach'].includes(q.origin)).length, concepts: p.concepts.length, hash: p.hash, owner: p.owner };
     this.#cache.set(k, { at: Date.now(), v }); return v;
   }
   // "0/My book": which of the learner's places, then the folder. Only keys that `saved` itself lists are accepted.

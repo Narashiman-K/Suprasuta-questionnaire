@@ -50,7 +50,13 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 - `web/src/scenes.ts` holds the gaze pictures made of light (one small WebGL program each) and `drawings.ts` those made of lines. To add one: a line in `SCENES` and its body. The Sri Yantra numbers were solved, not traced; `tests/yantra.test.ts` checks all 24 crossings.
 - `server/sounds.ts` keeps the learner's own sounds in `data/sounds`. They are never packed or published.
 
+## Teach it back
+- `server/teach.ts`. A conversation is one row in `brain` (kind `teach`), so no database change was needed. The result is an ordinary answer to a level 7 question with origin `teach`; those questions stay out of normal study.
+- `givesAway` compares the beginner's words with the hidden checklist. Two or more ideas the learner has not mentioned, and the question is replaced by `plainQuestion`. The AI's own claim of behaving is never trusted.
+- `howShown` reads the evidence of the marking to say what was clear in the first explanation.
+
 ## To do
+- Files on a task are `brain` rows (kind `attach`) that point into `Profiles/<name>/My files/To do`. A shared list is one row in the guest's `settings` (`list:<id>`), first `asked`, then `in`; tasks stay the owner's. `shared/calendar.ts` writes calendar entries in wall-clock time.
 - `server/tasks.ts`: routes, repeats (`nextDue`), and `Reminders`, which checks the clock every 10 seconds. `windowsNotice` passes the words as environment variables, never as part of a command.
 - Epics, stories and tasks share one table (`kind`, `parent_id`); subtasks are the `steps` of a task. `state` and `rank` are the column and place on the board. Finished means `done_at`, on the board and everywhere else.
 - `web/src/todo.tsx` has the lists, one task row, the question after an exercise and the reminder card; `web/src/board.tsx` has the board, epics and guide. A `tasks` browser event keeps every view in step.
