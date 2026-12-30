@@ -17,10 +17,12 @@ export class Access {
   db: Db; constructor(db: Db) { this.db = db; }
   everybody(): Policy { return Object.fromEntries(this.db.all('SELECT key, value FROM policy').map((r) => [r.key, r.value])); }
   person(profile: string): Policy { return Object.fromEntries(this.db.all('SELECT key, value FROM policy_person WHERE profile_id=?', profile).map((r) => [r.key, r.value])); }
-  of(profile: string | null): Effect { return resolve(this.everybody(), profile ? this.person(profile) : {}); }
+  /** What the person said they are here for, or null when they were never asked. */
+  mine(profile: string): string[] | null { const r = this.db.one("SELECT value FROM settings WHERE profile_id=? AND key='purposes'", profile); try { const v = r && JSON.parse(r.value); return Array.isArray(v) ? v : null; } catch { return null; } }
+  of(profile: string | null): Effect { return resolve(this.everybody(), profile ? this.person(profile) : {}, profile ? this.mine(profile) ?? [] : []); }
   can(profile: string | null, feature: string) { return this.of(profile).on[feature] === true; }
   /** A sentence when an address is switched off, or null. */
-  stops(profile: string | null, method: string, path: string): string | null { const f = blocked(this.of(profile).on, method, path); return f ? off(f) : null; }
+  stops(profile: string | null, method: string, path: string): string | null { const x = this.of(profile), f = blocked(x.on, method, path); return f ? (x.own && x.why[f] === 'From their own choice' ? `“${nameOf(f)}” is not among the parts you chose. You can add it in Settings.` : off(f)) : null; }
 }
 export const off = (feature: string) => `“${nameOf(feature)}” is switched off by your administrator.`;
 
@@ -70,7 +72,7 @@ export function adminRoutes(app: FastifyInstance, d: { db: Db; access: Access; c
   app.get('/api/admin', async (req) => {
     const me = need(req, 'viewer'), every = access.everybody(), all = resolve(every);
     return { me: { name: me.name, role: me.role }, everybody: { set: every, ...all }, features: FEATURES, audiences: AUDIENCES.map(({ id, name, about }) => ({ id, name, about })),
-      people: db.all('SELECT id, name, created_at FROM profiles ORDER BY name COLLATE NOCASE').map((p) => { const set = access.person(p.id), r = resolve(every, set); return { id: p.id, name: p.name, since: p.created_at, set, ...r }; }),
+      people: db.all('SELECT id, name, created_at FROM profiles ORDER BY name COLLATE NOCASE').map((p) => { const set = access.person(p.id), r = resolve(every, set, access.mine(p.id) ?? []); return { id: p.id, name: p.name, since: p.created_at, set, ...r }; }),
       admins: db.all('SELECT id, name, role, at FROM admins ORDER BY at') };
   });
   const label = (who: string | null) => (who ? db.one('SELECT name FROM profiles WHERE id=?', who)?.name : 'Everybody');

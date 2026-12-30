@@ -2,6 +2,14 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261230.5.0
+- First start: the app asks what you are here for. You can choose several of six purposes and then see only what helps. It can be changed in Settings, and nothing is deleted. An administrator's choice always comes first.
+- A short lesson of our own, "How to remember what you learn", with questions and a scenario. A new person can try everything within minutes, without a book, an AI key or a download.
+- The narrator has a new way to find the right sounds, written for this app with a free dictionary (Apache 2.0). It replaces eSpeak NG, whose licence would not allow the app to be sold. The voices are the same.
+- The unofficial connection to the online voices of Microsoft Edge is gone. Affirmations in other languages use the voices of Windows, Android or the browser, so no words leave the device.
+- A licence file, new terms (everybody is asked to agree once more), and a list of where every picture, sound and voice comes from. The Windows build stops if a part with a licence that forbids selling gets in.
+- No change to the database since 4.0.
+
 ## 20261230.4.0
 - Scenarios: a realistic situation with two to five questions that need the ideas of your own book. Three kinds: certificate exam (one best answer, or choose two or three), job interview (own words or voice), and a decision at work (both). Results at the end or after each question, with the reason for every choice. The AI writes the situation; the app refuses questions that are unfair, that repeat each other, or whose answer is not in the book. A scenario needs an AI, cloud or private.
 - Scenarios are kept in the book's folder with everything else and come back without using AI. Choosing an answer still proves recognition at most; an answer in your own words can prove that you can apply an idea.

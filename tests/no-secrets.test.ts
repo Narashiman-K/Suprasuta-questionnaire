@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '..');
 /** Never published: listed in .gitignore, or fetched and built. */
-const SKIP = new Set(['node_modules', '.git', 'data', 'QnA-Built-by-apps', 'Profiles', 'resources', '_to_delete', '.vercel']), BUILT = new Set(['dist', 'dist-web', 'stage', 'release']);
+const SKIP = new Set(['node_modules', '.git', 'data', 'QnA-Built-by-apps', 'Profiles', 'resources', '_to_delete', '.vercel', 'Test learning']), BUILT = new Set(['dist', 'dist-web', 'stage', 'release']);
 /** Private to the owner's computer. It may be there, as long as Git is told to leave it alone. */
 const PRIVATE = path.join(ROOT, 'config', 'signin.local.json'), ours = () => files(ROOT).filter((f) => f !== PRIVATE), app = path.join(ROOT, 'windows', 'stage', 'app');
 /** How the keys of the AI services look. */
@@ -17,3 +17,12 @@ test('no database, lock or book is part of the code', () => assert.deepEqual(our
 test('no AI key is in the built web pages', { skip: !fs.existsSync(path.join(ROOT, 'dist-web')) }, () => assert.deepEqual(found(files(path.join(ROOT, 'dist-web'), new Set()).filter(text)), []));
 test('what must stay private is on the list of files Git leaves alone', () => { const list = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/); for (const x of ['data/', 'QnA-Built-by-apps/', 'Profiles/', 'resources/', '_to_delete/', 'config/signin.local.json', '.env*', '*.db', 'windows/stage/', 'windows/release/']) assert.ok(list.includes(x), x); });
 test('nothing private is in the Windows app', { skip: !fs.existsSync(app) }, () => { const all = files(app, new Set()); assert.deepEqual(all.filter((f) => /signin\.local|\.dpapi$|\.db$|\.env/i.test(path.basename(f))), []); assert.deepEqual(found(all.filter((f) => text(f) && !f.includes(`${path.sep}node_modules${path.sep}`))), []); });
+test('no part with a licence that forbids selling the app is used', () => {
+  const root = path.join(import.meta.dirname, ".."), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')), lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).packages; for (const n of ['phonemizer', 'msedge-tts', 'kokoro-js']) assert.ok(!(n in pkg.dependencies), n);
+  const bad = Object.entries<any>(lock).filter(([n, p]) => n && !p.dev && !p.optional && !p.devOptional && /GPL|SSPL|NC/.test(String(p.license ?? '')) && !/\bOR\b/.test(p.license)).map(([n]) => n); assert.deepEqual(bad, []);
+  for (const d of ['server', 'web/src', 'shared', 'online']) for (const f of fs.readdirSync(path.join(root, d), { recursive: true }) as string[]) if (/\.(ts|tsx)$/.test(f)) assert.ok(!/from '(kokoro-js|phonemizer|msedge-tts)'/.test(fs.readFileSync(path.join(root, d, f), 'utf8')), f);
+});
+test('every picture, sound and voice in the app has a known origin', () => {
+  const root = path.join(import.meta.dirname, '..'), text = fs.readFileSync(path.join(root, 'docs', 'ORIGINS.md'), 'utf8'), known = ['web/public/spoken', 'windows/assets', 'web/public-online', 'server/words']; for (const k of known) assert.ok(text.includes(k), k);
+  const lost = ['web', 'server', 'shared', 'windows/assets', 'windows/src'].flatMap((d) => (fs.readdirSync(path.join(root, d), { recursive: true }) as string[]).map((f) => `${d}/${f.replaceAll('\\', '/')}`)).filter((f) => /\.(png|jpe?g|gif|webp|svg|avif|ico|mp3|wav|ogg|m4a|mp4|webm|woff2?|ttf|otf|bin|onnx|gz)$/i.test(f) && !f.startsWith('web/dist') && f !== 'web/public/gaze-picture.jpg' && !known.some((k) => f.startsWith(k))); assert.deepEqual(lost, []);
+});

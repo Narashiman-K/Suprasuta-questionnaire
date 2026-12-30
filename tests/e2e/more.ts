@@ -17,20 +17,20 @@ import { LocalWhisper } from '../../server/voice.ts';
 import { CATALOGUE } from '../../shared/catalogue.ts';
 import { GAMES } from '../../web/src/games.ts';
 import { QUIZ } from '../../web/src/quizzes.ts';
-import { FakeAi, FakeNarrator, FakeSpeaker, FakeVoice } from '../helpers.ts';
+import { FakeAi, FakeNarrator, FakeVoice } from '../helpers.ts';
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'sq-e2e-')), port = 4793, ai = new FakeAi(), master = randomBytes(32), root = path.resolve(import.meta.dirname, '../..'), shots = process.env.SHOTS;
 mkdirSync(path.join(dir, 'files')); if (shots) mkdirSync(shots, { recursive: true });
-const speaker = new FakeSpeaker(), narrator = new FakeNarrator(path.join(dir, 'speech'));
+const narrator = new FakeNarrator(path.join(dir, 'speech'));
 async function start() {
   const db = new Db(path.join(dir, 'e.db')), router = new Router(db, master, ai.make), study = new Study(db, router), lib = new Library(db, path.join(dir, 'QnA'), path.join(dir, 'files')), jobs = new Jobs(study, lib);
-  const app = await buildApp({ speaker, narrator, voice: process.env.SPEECH ? new LocalWhisper(process.env.SPEECH_MODELS!) : new FakeVoice(path.join(dir, 'speech')), db, router, study, jobs, lib, signIn: new SignIn('/none'), dataDir: dir, webDir: path.join(root, 'web/dist'), port });
+  const app = await buildApp({ narrator, voice: process.env.SPEECH ? new LocalWhisper(process.env.SPEECH_MODELS!) : new FakeVoice(path.join(dir, 'speech')), db, router, study, jobs, lib, signIn: new SignIn('/none'), dataDir: dir, webDir: path.join(root, 'web/dist'), port });
   await app.listen({ port, host: '127.0.0.1' }); jobs.start(); lib.start(); return { db, async stop() { await app.close(); await jobs.stop(); lib.stop(); db.close(); } };
 }
 let s = await start();
 const MIC = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.env.SPEECH ? [`--use-file-for-fake-audio-capture=${process.env.SPEECH}%noloop`] : [])];
 const b = await chromium.launch(process.platform === 'win32' ? { channel: 'msedge', args: MIC } : { executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', ...MIC] });
-const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }), p = (await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('ask-again')) localStorage.setItem('sq-agreement', JSON.stringify({ terms: '2026-12-29', at: '2026-12-29T10:00:00.000Z' })); } catch { /* a blank page */ } }), await ctx.newPage()), errors: string[] = [];
+const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }), p = (await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('ask-again')) localStorage.setItem('sq-agreement', JSON.stringify({ terms: '2026-12-30', at: '2026-12-29T10:00:00.000Z' })); } catch { /* a blank page */ } }), await ctx.newPage()), errors: string[] = [];
 p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/401|400|503/.test(m.text())) errors.push(m.text()); });
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), problems: string[] = [];
 async function look(name: string, page: Page = p) {
@@ -47,7 +47,7 @@ const open = () => s.db.one("SELECT count(*) n FROM jobs WHERE state NOT IN ('do
 const quiet = async () => { console.log(`    (${open()} background tasks still open)`); while (open()) await p.waitForTimeout(200); };
 try {
   await p.goto(url); await look('1-signin');
-  await p.getByLabel('Profile name').fill('Asha'); await p.getByLabel('Password').fill('long enough'); await btn('Create profile').last().click(); await p.getByText('Hello, Asha').waitFor(); step('profile created');
+  await p.getByLabel('Profile name').fill('Asha'); await p.getByLabel('Password').fill('long enough'); await btn('Create profile').last().click(); await p.getByRole('button', { name: 'Skip, show me everything' }).click(); await p.getByText('Hello, Asha').waitFor(); step('profile created');
   const tab = (n: string) => p.getByRole('tab', { name: n, exact: true }).click();
   // every puzzle, on a small phone
   await p.setViewportSize({ width: 360, height: 740 }); const start = Date.now(), only = process.env.ONLY?.split(','); let n = 0;

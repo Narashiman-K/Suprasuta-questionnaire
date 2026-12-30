@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Act, api, ONLINE, say, sure, fileUrl } from './lib.tsx';
 import { painter, SCENES, type SceneId } from './scenes.ts';
 import { english, gazeLines, HEART, IDEAS, isNarrator, NARRATORS, PAUSE, recording, SAMPLE, SCAN, WISH } from '../../shared/guidance.ts';
-import { bell, clip, NoVoice, play, sound, type Playing } from './speak.ts';
+import { bell, clip, deviceVoices, isDevice, NoVoice, play, playDevice, sound, type Playing } from './speak.ts';
 
 export type Done = (score: number, detail: any) => void;
 const SENSES: [string, number, string, string][] = [
@@ -19,8 +19,6 @@ export function Senses({ done, label = 'Finish' }: { done: Done; label?: string 
 }
 
 // ---- spoken guidance: the narrator of Suprasuta Audiobook Studio, on this device
-type Online = { id: string; name: string; gender: string; locale: string; place: string };
-let known: Promise<Online[]> | null = null; const online = () => (known ??= api<Online[]>('/speech/voices').then((l) => l.filter((v) => !v.locale.startsWith('en-')).sort((x, y) => Number(/-IN$/.test(y.locale)) - Number(/-IN$/.test(x.locale)) || x.place.localeCompare(y.place) || x.name.localeCompare(y.name))).catch((e) => { known = null; throw e; }));
 type Models = { ready: string | null; models: { id: string; label: string; about: string; mb: number; state: string; percent: number; error: string | null }[] };
 function useVoice() {
   const [p, setP] = useState<{ guideVoice: string; whisperVoice: string; affirmations: string[] } | null>(null), [m, setM] = useState<Models | null>(null), now = useRef<Playing | null>(null), turn = useRef(0), want = useRef(HEART), look = useCallback(() => api<Models>('/speech/models').then(setM).catch(() => {}), []);
@@ -32,11 +30,11 @@ function useVoice() {
   return { m, look, p, put, speak, hush, talking: useCallback(() => !!now.current, []) };
 }
 type Guide = ReturnType<typeof useVoice>;
-function Pick({ v, value, set, others = false, same }: { v: Guide; value: string; set: (id: string) => void; others?: boolean; same?: string }) {
-  const [more, setMore] = useState<Online[]>([]), foreign = !!value && !isNarrator(value); useEffect(() => { if (others && foreign) void online().then(setMore).catch(say); }, [others, foreign]); void v;
-  const places = new Map<string, Online[]>(); for (const x of more) places.set(x.place, [...(places.get(x.place) ?? []), x]);
-  return <select value={value} onChange={(e) => { if (e.target.value === '+') void online().then(setMore).catch(say); else set(e.target.value); }}>{same && <option value="">{same}</option>}{(['American', 'British'] as const).map((k) => <optgroup key={k} label={k}>{NARRATORS.filter((n) => n.from === k).map((n) => <option key={n.id} value={n.id}>{n.name}, {n.who}{n.about && `: ${n.about}`}</option>)}</optgroup>)}
-    {others && (more.length ? [...places].map(([k, l]) => <optgroup key={k} label={`${k}, online`}>{l.map((x) => <option key={x.id} value={x.id}>{x.name}, {x.gender === 'Male' ? 'man' : 'woman'}</option>)}</optgroup>) : <>{foreign && <option value={value}>{value}</option>}<option value="+">Other languages, online…</option></>)}</select>;
+function Pick({ value, set, others = false, same }: { value: string; set: (id: string) => void; others?: boolean; same?: string }) {
+  const [more, setMore] = useState<SpeechSynthesisVoice[] | null>(null), foreign = isDevice(value); useEffect(() => { if (others) void deviceVoices().then(setMore); }, [others]);
+  const id = (x: SpeechSynthesisVoice) => `device:${x.lang}:${x.name}`, lang = (l: string) => { try { return new Intl.DisplayNames('en', { type: 'language' }).of(l.replace('_', '-')) ?? l; } catch { return l; } }, unknown = foreign && !more?.some((x) => id(x) === value);
+  return <select value={value} onChange={(e) => set(e.target.value)}>{same && <option value="">{same}</option>}{(['American', 'British'] as const).map((k) => <optgroup key={k} label={k}>{NARRATORS.filter((n) => n.from === k).map((n) => <option key={n.id} value={n.id}>{n.name}, {n.who}{n.about && `: ${n.about}`}</option>)}</optgroup>)}
+    {others && (!!more?.length || unknown) && <optgroup label="Other languages, voices of this device">{unknown && <option value={value}>{lang(value.split(':')[1])}</option>}{[...(more ?? [])].sort((x, y) => Number(/[-_]IN$/.test(y.lang)) - Number(/[-_]IN$/.test(x.lang)) || x.lang.localeCompare(y.lang)).map((x) => <option key={id(x)} value={id(x)}>{lang(x.lang)}: {x.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}</option>)}</optgroup>}</select>;
 }
 /** Asks once before the voice itself is fetched, and only when something needs it. */
 function GetVoice({ v, why }: { v: Guide; why: string }) {
@@ -47,7 +45,7 @@ function GetVoice({ v, why }: { v: Guide; why: string }) {
 function Aloud({ v, on, set, why, own }: { v: Guide; on: boolean; set: (x: boolean) => void; why: string; own?: string }) {
   const g = v.p?.guideVoice ?? HEART, quick = !!recording(SAMPLE, g);
   return <div className="stack" style={{ gap: '.5rem' }}><label className="check"><input type="checkbox" checked={on} onChange={(e) => { sound(); set(e.target.checked); e.target.checked ? v.speak(SAMPLE) : v.hush(); }} />Speak the guidance to me</label><p className="faint">{why}</p>
-    {on && v.p && <div className="row"><label>Voice<Pick v={v} value={g} set={(x) => { void v.put({ guideVoice: x }); v.speak(SAMPLE); }} /></label><button className="btn small" onClick={() => { sound(); v.speak(SAMPLE, true); }}>Hear it</button></div>}
+    {on && v.p && <div className="row"><label>Voice<Pick value={g} set={(x) => { void v.put({ guideVoice: x }); v.speak(SAMPLE); }} /></label><button className="btn small" onClick={() => { sound(); v.speak(SAMPLE, true); }}>Hear it</button></div>}
     {on && !quick && <GetVoice v={v} why="This voice needs to be on your device." />}{on && quick && !!own && !recording(own, g) && <GetVoice v={v} why="To hear your own sentence too, the voice needs to be on your device." />}</div>;
 }
 /** Runs through timed lines. Used by the gaze, the breathing space and the body scan. */
@@ -167,16 +165,18 @@ function Gazing({ id, line, left, moving, closing, stop }: { id: SceneId; line: 
 }
 function Affirmations({ v, vol, setVol }: { v: Guide; vol: number; setVol: (n: number) => void }) {
   const [text, setText] = useState<string | null>(null), kept = v.p?.affirmations ?? [], shown = text ?? kept.join('\n'), lines = shown.split('\n').map((x) => x.trim()).filter(Boolean), long = lines.some((x) => x.length > 200) || lines.length > 30, now = useRef<Playing | null>(null); useEffect(() => () => now.current?.stop(), []); if (!v.p) return null;
-  const save = async () => { if (!long && lines.join('\n') !== kept.join('\n')) await v.put({ affirmations: lines }); }, voice = v.p.whisperVoice || v.p.guideVoice, hear = async () => { sound(); await save(); now.current?.stop(); now.current = play(await clip(lines[0] ?? IDEAS[0], voice), loud(vol), true); };
-  return <div className="stack" style={{ gap: '.6rem' }}><label>Your affirmations, one on each line (optional)<textarea rows={4} value={shown} placeholder={IDEAS.join('\n')} onChange={(e) => setText(e.target.value)} onBlur={() => void save()} /></label>{long && <p className="note">Please keep to 30 lines of up to 200 letters each.</p>}<p className="faint">They are spoken softly under the sound, in a slightly deeper voice, once you have settled. Short lines about what you do, in the present tense, work best.{isNarrator(voice) ? ' They are spoken on this device and sent nowhere.' : ' This online voice belongs to Microsoft: the lines are sent there to be spoken, and nothing else.'}</p>{isNarrator(voice) && lines.some((x) => !english(x)) && <p className="note">These voices speak English only. For another language, choose one under “Other languages, online”.</p>}{lines.some((x) => isNarrator(voice) && !recording(x, voice)) && <GetVoice v={v} why="To speak your own words, the voice needs to be on your device." />}
-    {lines.length > 0 && <div className="row"><label>Affirmation voice<Pick v={v} others value={v.p.whisperVoice} same="Same as the guide" set={(x) => void v.put({ whisperVoice: x })} /></label><label>How loud<input type="range" min={0.05} max={1} step={0.05} value={vol} onChange={(e) => setVol(+e.target.value)} /></label><Act className="small" run={hear}>Hear how it sounds</Act></div>}</div>;
+  const save = async () => { if (!long && lines.join('\n') !== kept.join('\n')) await v.put({ affirmations: lines }); }, voice = v.p.whisperVoice || v.p.guideVoice, hear = async () => { sound(); await save(); now.current?.stop(); now.current = await aside(lines[0] ?? IDEAS[0], voice, vol); };
+  return <div className="stack" style={{ gap: '.6rem' }}><label>Your affirmations, one on each line (optional)<textarea rows={4} value={shown} placeholder={IDEAS.join('\n')} onChange={(e) => setText(e.target.value)} onBlur={() => void save()} /></label>{long && <p className="note">Please keep to 30 lines of up to 200 letters each.</p>}<p className="faint">They are spoken softly under the sound, in a slightly deeper voice, once you have settled. Short lines about what you do, in the present tense, work best. They are spoken on this device and sent nowhere.</p>{isNarrator(voice) && lines.some((x) => !english(x)) && <p className="note">These voices speak English only. For another language, choose a voice of this device below. If there is none, add one in Windows under Settings, Time and language, Speech.</p>}{lines.some((x) => isNarrator(voice) && !recording(x, voice)) && <GetVoice v={v} why="To speak your own words, the voice needs to be on your device." />}
+    {lines.length > 0 && <div className="row"><label>Affirmation voice<Pick others value={v.p.whisperVoice} same="Same as the guide" set={(x) => void v.put({ whisperVoice: x })} /></label><label>How loud<input type="range" min={0.05} max={1} step={0.05} value={vol} onChange={(e) => setVol(+e.target.value)} /></label><Act className="small" run={hear}>Hear how it sounds</Act></div>}</div>;
 }
 const loud = (v: number) => 0.012 + v * v * 0.5; // a slider that is fine-grained where it matters, at the quiet end
+/** One quiet line, from the narrator or from a voice of the device. */
+const aside = async (text: string, voice: string, vol: number) => (isDevice(voice) ? playDevice(text, voice, loud(vol)) : play(await clip(text, voice), loud(vol), true));
 /** Speaks the affirmations softly one after another, never while the guide is speaking. */
 function useAffirmations(on: boolean, lines: string[], voice: string, vol: number, talking: () => boolean, ending: boolean) {
   const over = useRef(ending); over.current = ending;
   useEffect(() => { if (!on || !lines.length) return; let live = true, now: Playing | null = null, told = false; const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
-    void (async () => { await wait(20); for (let i = 0; live && !over.current; i = (i + 1) % lines.length) { while (live && talking()) await wait(0.4); if (!live || over.current) break; try { const b = await clip(lines[i], voice); if (!live || over.current) break; if (talking()) { i--; await wait(0.5); continue; } now = play(b, loud(vol), true); await now.done; } catch (e) { if (!told) { told = true; if (!(e instanceof NoVoice)) say(e); } await wait(15); } await wait(5); } })();
+    void (async () => { await wait(20); for (let i = 0; live && !over.current; i = (i + 1) % lines.length) { while (live && talking()) await wait(0.4); if (!live || over.current) break; try { if (!isDevice(voice)) await clip(lines[i], voice); if (!live || over.current) break; if (talking()) { i--; await wait(0.5); continue; } now = await aside(lines[i], voice, vol); if (!live) { now.stop(); break; } await now.done; } catch (e) { if (!told) { told = true; if (!(e instanceof NoVoice)) say(e); } await wait(15); } await wait(5); } })();
     return () => { live = false; now?.stop(3); }; }, [on]); // eslint-disable-line
 }
 export function Gaze({ done }: { done: Done }) {
@@ -196,6 +196,6 @@ export function Gaze({ done }: { done: Done }) {
     <label className="check"><input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />Let the picture move</label><Sound s={snd} /><Aloud v={v} on={aloud} set={(x) => { store('gaze guide', x ? '1' : '0'); setAloud(x); }} own={wish.trim()} why="A voice guides you through it and says your sentence for you, so your eyes can stay on the centre." /><Affirmations v={v} vol={low} setVol={(n) => { store('gaze whisper', String(n)); setLow(n); }} />
     <p className="note"><strong>Please skip this</strong> if you have epilepsy or patterns make you unwell, if you have had psychosis or often feel cut off from reality, or if you are driving or looking after someone. You stay in control throughout, and can stop at any moment. It does not flash.</p>
     <div><Act className="main" disabled={!wish.trim()} slow="Preparing the voice…" run={async () => { sound(); v.hush(); lines.current = gazeLines(min, wish.trim()); if (wish.trim() !== WISH) await api('/brain', { kind: 'intent', data: { text: wish.trim() } }).catch(say);
-      if (v.p) { const w = v.p.whisperVoice || v.p.guideVoice, first = [...(aloud ? lines.current.slice(0, 2).map((l) => clip(l[1], v.p!.guideVoice)) : []), ...said.slice(0, 1).map((x) => clip(x, w))]; await Promise.race([Promise.allSettled(first), new Promise((r) => setTimeout(r, 8000))]); void (async () => { if (aloud) for (const l of lines.current.slice(2)) await clip(l[1], v.p!.guideVoice).catch(() => {}); for (const x of said.slice(1)) await clip(x, w).catch(() => {}); })(); } // the rest is fetched while you settle
+      if (v.p) { const w = v.p.whisperVoice || v.p.guideVoice, first = [...(aloud ? lines.current.slice(0, 2).map((l) => clip(l[1], v.p!.guideVoice)) : []), ...(isDevice(w) ? [] : said.slice(0, 1).map((x) => clip(x, w)))]; await Promise.race([Promise.allSettled(first), new Promise((r) => setTimeout(r, 8000))]); void (async () => { if (aloud) for (const l of lines.current.slice(2)) await clip(l[1], v.p!.guideVoice).catch(() => {}); if (!isDevice(w)) for (const x of said.slice(1)) await clip(x, w).catch(() => {}); })(); } // the rest is fetched while you settle
       snd.start(snd.at, aloud ? snd.vol * 0.55 : snd.vol); setOn(true); }}>Begin</Act></div></section>;
 }

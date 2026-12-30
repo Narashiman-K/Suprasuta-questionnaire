@@ -1,0 +1,22 @@
+Suprasuta Questionnaire
+Copyright (c) 2026 Suprasuta, Narashiman Krishnamurthy. All rights reserved.
+
+1. What you may do
+   You may install and use this app free of charge for your own personal, non-commercial learning. Learning for your job, an exam or an interview is personal use.
+
+2. What needs a written agreement first
+   Use by a company, school or training provider for its staff, students or customers; selling, renting or hosting the app for others; offering it under another name; copying its code, texts, puzzles, pictures or recordings into another product. Write to support@suprasuta.in.
+
+3. Source code
+   Where the source code can be seen, it is there to be read. Being able to read it gives no right to copy, change or publish it, except where the law or the terms of the place that shows it say so.
+
+4. Parts made by others
+   Some parts belong to other people and have their own licences. They are listed in THIRD-PARTY-NOTICES.txt, which comes with the Windows app, and in docs/ORIGINS.md. Nothing here limits the rights those licences give you.
+
+5. Your material
+   Everything you add and everything you make with the app stays yours.
+
+6. No guarantee
+   The app is provided as it is, without any guarantee. As far as the law allows, its maker is not responsible for loss that comes from using it. Nothing here limits rights that the law does not allow to be limited.
+
+DRAFT of 30 December 2026. Not yet read by a lawyer.

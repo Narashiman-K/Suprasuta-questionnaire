@@ -1,6 +1,6 @@
 # Putting the web version online
 
-The web version is the same app, with its server running inside the browser. The website itself only hands out the program files and has three small helpers: two for online voices in other languages and one, off unless the learner allows it, for AI services that do not answer a browser directly. It has no database and keeps nothing.
+The web version is the same app, with its server running inside the browser. The website itself only hands out the program files and has one small helper, off unless the learner allows it, for AI services that do not answer a browser directly. It has no database and keeps nothing.
 
 ## 1. Vercel
 1. In Vercel, open the project linked to the GitHub repository. Everything it needs is in `vercel.json`, so there is nothing to choose.

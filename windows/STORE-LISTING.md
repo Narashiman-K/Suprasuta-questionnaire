@@ -28,6 +28,12 @@ A 28-day programme, a calm study timer, and exercises that train attention.
 BRAIN
 132 puzzles in six kinds, made fresh each time. Memory pictures and routes. A full-screen gaze meditation with thirteen moving pictures, including an exact Sri Yantra.
 
+SCENARIOS
+Practise with a realistic situation and several questions, as in certificate exams, job interviews and real decisions at work.
+
+ONLY WHAT YOU NEED
+Say what you are here for, and the app shows only the parts that help. A short lesson lets you try it within minutes. In a family, class or small team, an administrator can decide what each person sees.
+
 HABITS, TASKS AND PROGRESS
 Build habits in small steps, plan with a list or a board, get reminders, and compare any two periods to see how far you have come. There is no single "brain score", because that would not be honest.
 
@@ -47,6 +53,7 @@ First release on the Microsoft Store.
 Questions made from your own PDF, Word, EPUB, Markdown and text files
 Eight levels of question, from recall to real situations
 Answer in your own words, by voice, or by choosing
+Scenarios for exams, interviews and work
 Marking idea by idea, with misunderstandings pointed out
 Revision timed to when you are about to forget
 Coverage, performance and mastery shown separately
@@ -59,7 +66,7 @@ Reports that compare any two periods
 Works without AI, with Ollama, or with your own key
 Speech recognition on your own PC, after a one-time download
 Everything stays in a folder you choose
-Several people can each have a profile
+Several people can each have a profile, with optional admin control
 ```
 
 ## Search terms
@@ -83,7 +90,7 @@ habit tracker
 
 ## Notes for certification
 ```
-No sign-in is needed: on first start keep "Start new", press Begin, then create any profile name and password. To see questions, press "Add a document", choose any PDF and "No AI". The app runs a small server on 127.0.0.1 for its own window only; other programs are refused. It can keep running in the notification area so that reminders arrive; this is offered on the first screen and in Settings, and Quit is in the icon's menu. AI services are optional and use the person's own key. AI-written questions can be edited, challenged or removed.
+No sign-in is needed: on first start keep "Start new", press Begin, then create any profile name and password. Choose any purpose, press "Start with the short text", then "I have read it. Ask me". No AI key is needed. The app runs a small server on 127.0.0.1 for its own window only; other programs are refused. It can keep running in the notification area so that reminders arrive; this is offered on the first screen and in Settings, and Quit is in the icon's menu. AI services are optional and use the person's own key. AI-written questions can be edited, challenged or removed.
 ```
 
 ## Reason for runFullTrust

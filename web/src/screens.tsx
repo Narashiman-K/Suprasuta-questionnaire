@@ -1,6 +1,7 @@
 import { HabitsCard } from './habits.tsx';
 import { TodayCard } from './todo.tsx';
 import { AgreementCard } from './agree.tsx';
+import { PurposeCard } from './welcome.tsx';
 import { AllowNotes, OnlinePlace } from './online/place.tsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { can, ONLINE, Get, Act, api, DIFF, go, Jobs, LEVEL, Loading, Measures, say, StateChip, useData, when, sure, send } from './lib.tsx';
@@ -127,8 +128,9 @@ export function Ai({ prefs }: { prefs: any }) {
 export function Settings({ prefs, session }: { prefs: any; session: any }) {
   const p = prefs.data, me = session.data.profile, [w, setW] = useState<any>(null), [limit, setLimit] = useState(''), [cur, setCur] = useState(''), [next, setNext] = useState(''), [del, setDel] = useState('');
   useEffect(() => { if (p) { setW(p.weights); setLimit(String(p.dailyTokens)); } }, [p]); if (!p || !w) return <Loading error={prefs.error} />;
-  const put = async (b: any) => { await api('/settings', b, 'PUT'); await prefs.load(); say('Saved.'); }, link = (x: string) => async () => { location.href = (await api(`/signin/${x}`, { link: true })).url; };
+  const put = async (b: any) => { await api('/settings', b, 'PUT'); await prefs.load(); if ('purposes' in b) await session.load(); say('Saved.'); }, link = (x: string) => async () => { location.href = (await api(`/signin/${x}`, { link: true })).url; };
   return <><header className="head"><h1>Settings</h1><Act run={async () => { await api('/session/end', {}); location.hash = ''; location.reload(); }}>Sign out</Act></header><div className="stack">
+    {session.data.chosen && <PurposeCard key={String(p.purposes)} value={p.purposes} save={(v) => put({ purposes: v })} />}
     <section className="card stack" hidden={!can('learn')}><h2>Learning</h2><label>Usual difficulty<select value={p.difficulty} onChange={(e) => put({ difficulty: e.target.value }).catch(say)}>{DIFF.map(([k, n, t]) => <option key={k} value={k}>{n}: {t}</option>)}</select></label>
       <details><summary>How written answers are weighed</summary><p className="faint">Parts a question does not ask for are left out and the rest rebalanced. Clarity never counts for plain recall.</p><div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(9rem,1fr))' }}>{Object.entries({ correctness: 'Correctness', coverage: 'Key ideas covered', reasoning: 'Reasoning', clarity: 'Clarity', application: 'Application' }).map(([k, n]) => <label key={k}>{n}<input type="number" min={0} max={100} value={w[k]} onChange={(e) => setW({ ...w, [k]: Number(e.target.value) })} /></label>)}</div><p style={{ marginTop: '.7rem' }}><Act className="small" run={() => put({ weights: w })}>Save weights</Act></p></details></section>
     <section className="card teal stack"><h2>AI use</h2><label style={{ maxWidth: '16rem' }}>Most cloud AI tokens per day<input type="number" min={10000} step={10000} value={limit} onChange={(e) => setLimit(e.target.value)} /></label><div><Act className="small" run={() => put({ dailyTokens: Number(limit) })}>Save limit</Act></div><label className="check"><input type="checkbox" checked={p.prefer === 'free'} onChange={(e) => put({ prefer: e.target.checked ? 'free' : 'order' }).catch(say)} />Use free models before any paid ones</label><label className="check"><input type="checkbox" checked={p.ollamaFallback} onChange={(e) => put({ ollamaFallback: e.target.checked }).catch(say)} />When every cloud AI is at its limit, use Ollama instead of waiting</label></section>

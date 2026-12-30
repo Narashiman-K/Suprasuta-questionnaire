@@ -27,10 +27,12 @@ import { checkKeyShape, checkPassword, hashPassword, redact, sha, token } from '
 import { NotFound, Study } from './study.ts';
 import { teachRoutes } from './teach.ts';
 import { caseRoutes } from './cases.ts';
+import { PURPOSES } from '../shared/features.ts';
+import { welcomeRoutes } from './welcome.ts';
 import { Access, adminRoutes, off } from './admin.ts';
 import { Reminders, taskRoutes } from './tasks.ts';
 import { soundRoutes } from './sounds.ts';
-import { EdgeSpeaker, guideOf, speechRoutes, VOICE, whisperOf, type Speaker } from './speech.ts';
+import { DEVICE, guideOf, speechRoutes, whisperOf } from './speech.ts';
 import { HEART, isNarrator } from '../shared/guidance.ts';
 import { KeyShare } from './key-share.ts';
 import { Narrator } from './narrator.ts';
@@ -42,7 +44,7 @@ import { type Desktop } from './desktop.ts';
 import { promisify } from 'node:util';
 import type { Sync } from './sync.ts';
 
-export type Deps = { db: Db; router: Router; study: Study; jobs: Jobs; lib: Library; signIn: SignIn; voice: LocalWhisper; dataDir: string; webDir: string; port: number; reminders?: Reminders; folder?: ProfileFolder; desktop?: Desktop; speaker?: Speaker; online?: boolean; sync?: Sync; keys?: KeyShare; narrator?: Narrator; /** For things that belong to this device alone: voices and what they have spoken. */ localDir?: string };
+export type Deps = { db: Db; router: Router; study: Study; jobs: Jobs; lib: Library; signIn: SignIn; voice: LocalWhisper; dataDir: string; webDir: string; port: number; reminders?: Reminders; folder?: ProfileFolder; desktop?: Desktop; online?: boolean; sync?: Sync; keys?: KeyShare; narrator?: Narrator; /** For things that belong to this device alone: voices and what they have spoken. */ localDir?: string };
 declare module 'fastify' { interface FastifyRequest { profile: string } }
 class Bad extends Error { status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
 const KINDS: Record<string, string> = { '.pdf': 'pdf', '.docx': 'docx', '.epub': 'epub', '.txt': 'txt', '.md': 'md', '.markdown': 'md' };
@@ -102,9 +104,11 @@ export async function buildApp(d: Deps) {
 
   // ---------- profiles and sign-in
   const Password = z.string().min(8, 'Use at least 8 characters.').max(200);
+  /** A new person is asked what they are here for. Somebody who already has something here is not. */
+  const welcome = (p: string) => access.mine(p) === null && !['SELECT 1 x FROM documents WHERE profile_id=? LIMIT 1', 'SELECT 1 x FROM habits WHERE profile_id=? LIMIT 1', 'SELECT 1 x FROM brain WHERE profile_id=? LIMIT 1', 'SELECT 1 x FROM tasks WHERE profile_id=? LIMIT 1'].some((q) => db.one(q, p));
   app.get('/api/session', async (req) => {
     const p = who(req), r = p ? db.one('SELECT id, name, pass_hash IS NOT NULL has_password FROM profiles WHERE id=?', p) : null;
-    const fx = access.of(p); return { version: VERSION, online: !!d.online, features: fx.on, audience: fx.audience, admin: !!db.one('SELECT 1 x FROM admins'), profile: r ? { ...r, linked: db.all('SELECT provider, email FROM identities WHERE profile_id=?', p!) } : null, profiles: db.all('SELECT name, pass_hash IS NOT NULL has_password FROM profiles ORDER BY name'), google: signIn.available('google'), microsoft: signIn.available('microsoft') };
+    const fx = access.of(p); return { version: VERSION, online: !!d.online, features: fx.on, audience: fx.audience, own: fx.own, welcome: p ? welcome(p) : false, chosen: p ? !access.everybody().audience && !access.person(p).audience : true, admin: !!db.one('SELECT 1 x FROM admins'), profile: r ? { ...r, linked: db.all('SELECT provider, email FROM identities WHERE profile_id=?', p!) } : null, profiles: db.all('SELECT name, pass_hash IS NOT NULL has_password FROM profiles ORDER BY name'), google: signIn.available('google'), microsoft: signIn.available('microsoft') };
   });
   app.post('/api/profiles', async (req, reply) => {
     const b = z.object({ name: z.string().trim().min(1).max(60), password: z.string() }).parse(req.body);
@@ -166,9 +170,9 @@ export async function buildApp(d: Deps) {
   });
 
   // ---------- settings and AI
-  const Settings = z.object({ difficulty: z.enum(DIFFICULTIES as [string, ...string[]]), dailyTokens: z.number().int().min(10_000).max(50_000_000), ollamaModel: z.string().max(100), ollamaFallback: z.boolean(), prefer: z.enum(['free', 'order']), theme: z.enum(['auto', 'light', 'dark']), voice: z.enum(['whisper-small', 'whisper-base', 'cloud']), toasts: z.boolean(), affirmations: z.array(z.string().trim().min(1).max(200)).max(30), guideVoice: z.string().refine(isNarrator), whisperVoice: z.string().refine((v) => !v || isNarrator(v) || VOICE.test(v)), allowRelay: z.boolean(),
+  const Settings = z.object({ difficulty: z.enum(DIFFICULTIES as [string, ...string[]]), dailyTokens: z.number().int().min(10_000).max(50_000_000), ollamaModel: z.string().max(100), ollamaFallback: z.boolean(), prefer: z.enum(['free', 'order']), theme: z.enum(['auto', 'light', 'dark']), voice: z.enum(['whisper-small', 'whisper-base', 'cloud']), toasts: z.boolean(), affirmations: z.array(z.string().trim().min(1).max(200)).max(30), guideVoice: z.string().refine(isNarrator), purposes: z.array(z.enum(PURPOSES.map((p) => p.id) as [string, ...string[]])).max(PURPOSES.length), whisperVoice: z.string().refine((v) => !v || isNarrator(v) || DEVICE.test(v)), allowRelay: z.boolean(),
     weights: z.object({ correctness: z.number().min(0).max(100), coverage: z.number().min(0).max(100), reasoning: z.number().min(0).max(100), clarity: z.number().min(0).max(100), application: z.number().min(0).max(100) }).refine((w) => w.correctness + w.coverage > 0) }).partial();
-  app.get('/api/settings', async (req) => { const x: any = { allowRelay: false, difficulty: 'adaptive', dailyTokens: 300_000, ollamaModel: '', ollamaFallback: false, prefer: 'free', theme: 'auto', voice: 'whisper-small', toasts: true, affirmations: [], guideVoice: HEART, whisperVoice: '', ...Object.fromEntries(db.all("SELECT key, value FROM settings WHERE profile_id=? AND key NOT LIKE 'library%' AND key NOT LIKE 'list:%' AND key<>'focusPlan'", req.profile).map((r) => [r.key, JSON.parse(r.value)])), weights: study.weights(req.profile) }; x.guideVoice = guideOf(x.guideVoice); x.whisperVoice = whisperOf(x.whisperVoice); return x; });
+  app.get('/api/settings', async (req) => { const x: any = { allowRelay: false, difficulty: 'adaptive', dailyTokens: 300_000, ollamaModel: '', ollamaFallback: false, prefer: 'free', theme: 'auto', voice: 'whisper-small', toasts: true, affirmations: [], guideVoice: HEART, whisperVoice: '', purposes: [], ...Object.fromEntries(db.all("SELECT key, value FROM settings WHERE profile_id=? AND key NOT LIKE 'library%' AND key NOT LIKE 'list:%' AND key<>'focusPlan'", req.profile).map((r) => [r.key, JSON.parse(r.value)])), weights: study.weights(req.profile) }; x.guideVoice = guideOf(x.guideVoice); x.whisperVoice = whisperOf(x.whisperVoice); return x; });
   app.put('/api/settings', async (req) => { for (const [k, v] of Object.entries(Settings.parse(req.body))) db.run('INSERT INTO settings VALUES(?,?,?) ON CONFLICT(profile_id,key) DO UPDATE SET value=excluded.value', req.profile, k, JSON.stringify(v)); return { ok: true }; });
   app.get('/api/ai', async (req) => ({
     providers: Object.values(PROVIDERS).map(({ freeModel: _f, baseUrl: _b, api: _a, ...p }) => p), ollama: await router.ollamaModels(), usedToday: router.usedToday(req.profile),
@@ -369,7 +373,7 @@ export async function buildApp(d: Deps) {
     if (!b.again) jobs.continueIfReady(req.profile, q.document_id);
     return after(req, db.one('SELECT q.*, c.flag, c.flag_note, d.edition_choice FROM questions q JOIN concepts c ON c.id=q.concept_id JOIN documents d ON d.id=q.document_id WHERE q.id=?', q.id)!, m, id);
   });
-  teachRoutes(app, { study, router, jobs, lib, after }); caseRoutes(app, { study, router, jobs, lib });
+  teachRoutes(app, { study, router, jobs, lib, after }); caseRoutes(app, { study, router, jobs, lib }); welcomeRoutes(app, { study, lib, files });
   adminRoutes(app, { db, access, clock: () => study.clock(), who });
   const ownAttempt = (req: FastifyRequest) => { const a = db.one('SELECT * FROM attempts WHERE id=? AND profile_id=?', (req.params as any).id, req.profile); if (!a) throw new NotFound('Answer not found.'); return a; };
   // A second examiner, from a different provider when there is one, marks again without being told the first mark. A dispute can never lower a mark.
@@ -495,7 +499,7 @@ export async function buildApp(d: Deps) {
   // ---------- the page itself
   app.get('/api/sync', async () => (d.sync ? { ...d.sync.state, on: true } : { on: false }));
   app.post('/api/sync', async () => { await d.sync?.now(); return d.sync?.state ?? {}; });
-  soundRoutes(app, d.dataDir); speechRoutes(app, path.join(d.localDir ?? d.dataDir, 'voice-cache'), d.speaker ?? new EdgeSpeaker(), d.narrator ?? new Narrator(path.join(d.localDir ?? d.dataDir, 'speech')));
+  soundRoutes(app, d.dataDir); speechRoutes(app, path.join(d.localDir ?? d.dataDir, 'voice-cache'), d.narrator ?? new Narrator(path.join(d.localDir ?? d.dataDir, 'speech')));
   if (existsSync(d.webDir)) await app.register(fastifyStatic, { root: d.webDir, serve: true, wildcard: true, index: false, cacheControl: false });
   const page = async (_req: FastifyRequest, reply: FastifyReply) => existsSync(path.join(d.webDir, 'index.html')) ? reply.sendFile('index.html') : reply.code(500).send('The screens have not been built. Run: npm run build');
   app.get('/', async (req, reply) => { const q = req.query as any; return q.state && (q.code || q.error) ? back(req, reply) : page(req, reply); }); // Microsoft returns here

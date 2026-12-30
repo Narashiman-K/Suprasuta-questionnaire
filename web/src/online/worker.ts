@@ -5,7 +5,6 @@ import { files, mount, quietly } from './shims/fs.ts';
 import { DatabaseSync, disk, ready } from './shims/sqlite.ts';
 import { SHARED, Sync, type Memory, type Note } from '../../../server/sync.ts';
 import { PROVIDERS } from '../../../server/ai/providers.ts';
-import type { Speaker, NaturalVoice } from '../../../server/speech.ts';
 import { DeviceFolder, GoogleDrive, OneDrive, Picked, type Place } from './stores.ts';
 import { lock, unlock } from './vault.ts';
 import { device } from '../remember.ts';
@@ -22,11 +21,6 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   if (!relayAllowed()) throw refused(); // a key passes through the website only when the learner has said so
   const h = new Headers(init?.headers); h.set('x-to', u.href); return net('/api/online/relay', { ...init, headers: h, redirect: 'follow' });
 };
-const online: Speaker = {
-  async voices() { const r = await net('/api/online/voices'); if (!r.ok) throw new Error(`voices ${r.status}`); return (await r.json()) as NaturalVoice[]; },
-  async speak(voice, text, slower) { const r = await net('/api/online/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voice, text, slower }) }); if (!r.ok) throw new Error(`speech ${r.status}`); return Buffer.from(await r.arrayBuffer()); },
-};
-
 const relayAllowed = () => { const p = me(); return !!p && db.one("SELECT value FROM settings WHERE profile_id=? AND key='allowRelay'", p)?.value === 'true'; };
 let app: any, sync: Sync | null = null, place: Place | null = null, home: Home = { kind: 'browser' }, db: any, parts: any, sending = false, sendProblem: string | null = null, jar = '';
 const memory = (d: any): Memory => { let n = 0; return { base: () => (disk.names().includes('/agreed.db') ? disk.read('/agreed.db') : null), keep: (x) => { disk.drop('/agreed.db'); disk.write('/agreed.db', x); }, note: () => { const r = d.prepare("SELECT v FROM note WHERE k='agreed'").get(); return r ? JSON.parse(r.v) : { stamp: null, hash: null, id: null }; }, mark: (x: Note) => { d.prepare("INSERT OR REPLACE INTO note VALUES('agreed',?)").run(JSON.stringify(x)); },
@@ -44,7 +38,7 @@ async function start(version: string) {
   let master = await unlock<string>('master'); if (!master) { master = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'); await lock('master', master); }
   db = new Db('/questionnaire.db'); const router = new Router(db, Buffer.from(master, 'base64')), study = new Study(db, router), lib = new Library(db, '/QnA-Built-by-apps', '/data/files'), jobs = new Jobs(study, lib); lib.near = fetchFile;
   const voice = new LocalWhisper('/data/speech'), reminders = new Reminders(db, () => study.clock(), (title: string, body: string) => say('notice', { title, body })), folder = new ProfileFolder(db, lib, () => study.clock());
-  const keys = new KeyShare(db, router); app = await buildApp({ keys, db, router, study, lib, jobs, voice, reminders, folder, speaker: online, online: true, signIn: new SignIn('/none'), dataDir: '/data', webDir: '/none', port: 4780, sync: { get state() { return state(); }, now: () => all() } as any });
+  const keys = new KeyShare(db, router); app = await buildApp({ keys, db, router, study, lib, jobs, voice, reminders, folder, online: true, signIn: new SignIn('/none'), dataDir: '/data', webDir: '/none', port: 4780, sync: { get state() { return state(); }, now: () => all() } as any });
   parts = { Db, lib, folder, keys }; jar = (await unlock<string>('jar')) ?? ''; const had = await device.get<Home>('home'); if (had) settle(had); await quietly2(() => lib.migrate());
   jobs.start(); lib.start(); reminders.start(); folder.start(); if (sync) { if (had) void all(); } setInterval(() => void all(), 20_000);
 }

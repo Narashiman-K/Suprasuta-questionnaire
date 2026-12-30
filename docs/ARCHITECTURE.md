@@ -68,6 +68,15 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 - Administrators live in the learning folder (`admins`, `policy`, `policy_person`, `audit`), so they are shared between devices. Sessions live in memory only and end after 30 quiet minutes. The token is a header, not a cookie, so no other page can use it.
 - Limit: on a private computer the person who owns the files can open the database with other tools. Switches guide and organise there; they are not a lock against the owner of the computer. A company edition with a server of its own is needed for that (see the backlog, E27).
 
+## First start
+- `server/welcome.ts`, `web/src/welcome.tsx`, `shared/sample.ts`. A new person is somebody without the setting `purposes` who has no book, task, habit or exercise. The lesson is stored like any book, with origin `sample`.
+- Purposes are audiences chosen by the person. `resolve` uses them only when no administrator has chosen an audience. Parts about own data, AI keys and rights (`KEEP`) are never hidden this way.
+
+## The narrator
+- `server/pronounce.ts` turns text into sound signs: numbers and signs become words, then the dictionary (`server/words`), then endings, joined words, and last a guess from the spelling. `server/kokoro.ts` gives them to the model. Both run in the Windows app and in the browser.
+- eSpeak NG and `kokoro-js` are not part of the app. `kokoro-js` is only needed on the developer's computer, for the voice files.
+- Checked by letting Whisper write down 26 sentences: 9 differences in 247 words, the same as with eSpeak NG.
+
 ## To do
 - Files on a task are `brain` rows (kind `attach`) that point into `Profiles/<name>/My files/To do`. A shared list is one row in the guest's `settings` (`list:<id>`), first `asked`, then `in`; tasks stay the owner's. `shared/calendar.ts` writes calendar entries in wall-clock time.
 - `server/tasks.ts`: routes, repeats (`nextDue`), and `Reminders`, which checks the clock every 10 seconds. `windowsNotice` passes the words as environment variables, never as part of a command.

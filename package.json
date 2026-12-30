@@ -1,6 +1,6 @@
 {
   "name": "suprasuta-questionnaire",
-  "version": "20261230.4.0",
+  "version": "20261230.5.0",
   "private": true,
   "type": "module",
   "description": "Turns books and documents into evidence of understanding and retention.",
@@ -20,6 +20,7 @@
     "test:web": "node tests/e2e/web.ts",
     "test:e2e:teach": "node tests/e2e/teach.ts",
     "test:e2e:admin": "node tests/e2e/admin.ts",
+    "test:e2e:start": "node tests/e2e/start.ts",
     "test:e2e:more": "node tests/e2e/more.ts",
     "check": "npm run typecheck && npm test"
   },
@@ -30,11 +31,9 @@
     "fastify": "^5.12.10",
     "fflate": "^0.8.4",
     "mammoth": "^1.13.1",
-    "msedge-tts": "^2.1.1",
     "pdfjs-dist": "^6.5.438",
     "ts-fsrs": "^5.4.2",
-    "zod": "^4.6.7",
-    "kokoro-js": "^1.2.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@noble/ciphers": "^2.5.0",
@@ -47,6 +46,7 @@
     "axe-core": "^4.14.1",
     "buffer": "^6.0.3",
     "esbuild": "^0.28.2",
+    "kokoro-js": "^1.2.1",
     "onnxruntime-web": "^1.31.0-dev.20260914-8d85527a0",
     "path-browserify": "^1.0.1",
     "playwright": "^1.66.1",

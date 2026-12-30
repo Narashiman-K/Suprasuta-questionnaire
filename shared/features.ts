@@ -44,16 +44,27 @@ export const USUAL = 'everything';
 
 /** What an administrator has set: the audience, and single features that differ from it. */
 export type Policy = Record<string, string>;
-export type Effect = { audience: string; on: Record<string, boolean>; why: Record<string, string> };
-/** The rule, from strongest to weakest: a switch for this person, a switch for everybody, the audience. A part whose basis is off is off too. */
-export function resolve(everybody: Policy, person: Policy = {}): Effect {
-  const known = (a?: string) => AUDIENCES.find((x) => x.id === a), set = known(person.audience) ?? known(everybody.audience) ?? known(USUAL)!, on: Effect['on'] = {}, why: Effect['why'] = {};
+export type Effect = { audience: string; on: Record<string, boolean>; why: Record<string, string>; /** The learner's own choice decides, because no administrator has chosen an audience. */ own: boolean };
+/** Never hidden by somebody's own choice, because it is about their data, their AI or their rights. */
+const KEEP = ['upload', 'edit', 'dispute', 'files', 'export', 'join', 'cloud', 'keys', 'keyshare'];
+/** What a person can say they are here for. Several at once are joined. */
+export const PURPOSES: { id: string; name: string; about: string }[] = [
+  { id: 'certificate', name: 'Pass a certificate exam', about: 'Learn from your own material and practise with situations like those in the exam.' },
+  { id: 'interview', name: 'Prepare for interviews, or learn something new for work', about: 'Practise answers in your own words, and close your gaps.' },
+  { id: 'student', name: 'Study at college or university', about: 'Books, exams, seminars, habits and a plan for the day.' },
+  { id: 'teacher', name: 'Teach a class or give a talk', about: 'Understand it fully, and be ready for the questions.' },
+  { id: 'company', name: 'Learn my company’s documents', about: 'Only learning, without extras.' },
+  { id: 'mind', name: 'Train focus and memory', about: 'Calm, attention, puzzles and habits. No books needed.' },
+];
+/** The rule, from strongest to weakest: a switch for this person, a switch for everybody, the audience an administrator chose, what the person is here for. A part whose basis is off is off too. */
+export function resolve(everybody: Policy, person: Policy = {}, mine: string[] = []): Effect {
+  const known = (a?: string) => AUDIENCES.find((x) => x.id === a), chosen = known(person.audience) ?? known(everybody.audience), wants = chosen ? [] : AUDIENCES.filter((a) => mine.includes(a.id) && a.id !== USUAL), own = wants.length > 0, set = chosen ?? known(USUAL)!, base = new Set(own ? [...KEEP, ...wants.flatMap((a) => a.on)] : set.on), on: Effect['on'] = {}, why: Effect['why'] = {};
   for (const f of FEATURES) {
     const p = f.all ? undefined : person[f.id], a = everybody[f.id];
-    [on[f.id], why[f.id]] = p === 'on' || p === 'off' ? [p === 'on', `Switched ${p} for this person`] : a === 'on' || a === 'off' ? [a === 'on', `Switched ${a} for everybody`] : [set.on.includes(f.id), `From “${set.name}”`];
+    [on[f.id], why[f.id]] = p === 'on' || p === 'off' ? [p === 'on', `Switched ${p} for this person`] : a === 'on' || a === 'off' ? [a === 'on', `Switched ${a} for everybody`] : [base.has(f.id), own ? 'From their own choice' : `From “${set.name}”`];
   }
   for (const f of FEATURES) for (const n of f.needs ?? []) if (!on[n] && on[f.id]) { on[f.id] = false; why[f.id] = `Needs “${byId.get(n)!.name}”`; }
-  return { audience: set.id, on, why };
+  return { audience: set.id, on, why, own };
 }
 
 /** Which addresses belong to which feature. `any` means one of them is enough; otherwise every matching rule must allow it. */
