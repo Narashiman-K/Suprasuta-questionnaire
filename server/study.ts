@@ -8,7 +8,7 @@ import { similar } from './learn/text.ts';
 import type { Marking, Option } from './learn/types.ts';
 
 export class NotFound extends Error {}
-export type Pick = { doc?: string; difficulty: Difficulty; scope: 'new' | 'review' | 'gaps' | 'concept' | 'again'; concept?: string; /** Only these ideas, for practising one objective of an exam. */ among?: string[]; which?: Which; exclude: string[] };
+export type Pick = { doc?: string; difficulty: Difficulty; scope: 'new' | 'review' | 'gaps' | 'concept' | 'again'; concept?: string; /** Only these ideas, for practising one objective of an exam. */ among?: string[]; which?: Which; exclude: string[]; /** Also count how many ideas have a question ready. */ count?: boolean };
 export type Which = 'all' | 'hard' | 'unanswered' | 'bookmarked';
 
 export class Study {
@@ -93,8 +93,10 @@ export class Study {
   }
 
   // Picks the next question: one concept at a time, spread across concepts, at the level the learner chose.
-  next(profile: string, o: Pick): { question: Row | null; need: { doc: string; concepts: string[]; levels: number[] } | null; left: number; reason: string } {
-    if (o.scope === 'again') return this.#again(profile, o);
+  /** How many ideas that are due have a question waiting, at the depth they have reached. */
+  waiting(profile: string) { return this.next(profile, { scope: 'review', difficulty: 'adaptive', exclude: [], count: true }).ready; }
+  next(profile: string, o: Pick): { question: Row | null; need: { doc: string; concepts: string[]; levels: number[] } | null; left: number; reason: string; /** With `count`: how many ideas have a question ready. */ ready: number } {
+    if (o.scope === 'again') return { ...this.#again(profile, o), ready: 0 };
     const st = this.states(profile, o.doc), nowIso = new Date(this.clock()).toISOString();
     let cs = this.db.all(`SELECT c.id, c.document_id, c.idx, c.importance, d.coverage_mode, s.due FROM concepts c JOIN documents d ON d.id=c.document_id LEFT JOIN schedule s ON s.concept_id=c.id WHERE d.profile_id=? ${o.doc ? 'AND d.id=?' : ''} ORDER BY d.created_at, c.idx`, ...(o.doc ? [profile, o.doc] : [profile]));
     if (o.scope === 'concept') { const only = new Set(o.among ?? [o.concept]); cs = cs.filter((c) => only.has(c.id)); }
@@ -118,18 +120,18 @@ export class Study {
     wanted.sort((a, b) => a.n - b.n);
     const skipped = new Set(this.db.all('SELECT question_id id FROM skips WHERE profile_id=?', profile).map((r) => r.id));
     const need: { doc: string; id: string; levels: number[] }[] = [];
-    let pick: Row | null = null;
+    let pick: Row | null = null, ready = 0;
     for (const w of wanted) {
       const qs = this.db.all("SELECT * FROM questions WHERE concept_id=? AND status='active' AND origin NOT IN ('teach','case','exam') ORDER BY level, created_at", w.c.id); // a teaching conversation and a scenario have their own places
       const missing = w.levels.filter((l) => !qs.some((q) => q.level === l));
       if (missing.length && need.length < 6) need.push({ doc: w.c.document_id, id: w.c.id, levels: missing });
-      if (pick) { if (need.length >= 6) break; continue; }
+      if (pick && !o.count) { if (need.length >= 6) break; continue; }
       const ok = qs.filter((q) => w.levels.includes(q.level) && !doneNow.has(q.id) && !skipped.has(q.id) && q.origin !== 'tutor').sort((a, b) => (last.get(a.id) ?? '').localeCompare(last.get(b.id) ?? '') || a.level - b.level);
-      if (ok[0]) pick = ok[0];
+      if (ok[0]) { pick ??= ok[0]; ready++; }
     }
     const doc = need[0]?.doc, mine = need.filter((n) => n.doc === doc);
     const reason = pick ? '' : !cs.length ? { new: 'No concepts are mapped yet.', review: 'Nothing is due for revision.', gaps: 'No weak concepts found so far.', concept: 'This concept was not found.' }[o.scope as 'new'] : wanted.length ? 'More questions are being written.' : o.scope === 'new' ? 'You have answered every mapped concept at this level. Try a harder level, or process more pages.' : 'Finished for now.';
-    return { question: pick, need: doc ? { doc, concepts: mine.map((n) => n.id), levels: [...new Set(mine.flatMap((n) => n.levels))].sort() } : null, left: wanted.length, reason };
+    return { question: pick, need: doc ? { doc, concepts: mine.map((n) => n.id), levels: [...new Set(mine.flatMap((n) => n.levels))].sort() } : null, left: wanted.length, reason, ready };
   }
 
   // What the browser may see before an answer: never the reference, the points, which option is right, or the hint texts.

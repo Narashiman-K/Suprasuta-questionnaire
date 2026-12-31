@@ -24,7 +24,7 @@ Last updated: 1 January 2027. Version 20270101.7.0 (yyyymmdd.main.minor), The we
 | Memory | FSRS revision queue, adjustable dates, knowledge gaps, coverage map |
 | AI | 18 providers, several keys each, encrypted, failover, daily limit, paid use off by default; Ollama and a built-in engine need no key |
 
-- Gaze Break, a browser extension with one-click breaks, reminders and the affirmations of the app (7.0)
+- Suprasuta Focus and Learn, a browser extension: calm breaks and puzzles, a focus timer that closes distracting sites, saving pages to the library, revising what is due, tasks and habits; connected to the Windows app by a code or to the website (8.0)
 - Mock exams from pasted official objectives: ideas and gaps for each objective, a timed exam, a result with next steps, and readiness over weeks (6.0)
 - First start with six purposes and a lesson of our own; no part of the app stands in the way of selling it (5.0)
 - Scenarios from the learner's own book in three styles, and admin control with 24 switches, seven audiences, three roles and a history (4.0)

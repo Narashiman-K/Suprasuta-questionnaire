@@ -119,14 +119,14 @@ export class Reminders {
   start(ms = 10_000) { this.#t = setInterval(() => { try { this.tick(); } catch (e) { console.error('Reminders:', (e as Error).message); } }, ms); this.#t.unref(); }
   stop() { if (this.#t) clearInterval(this.#t); }
   held(profile: string) { const f = this.db.one('SELECT started_at, planned FROM focus WHERE profile_id=? AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1', profile), t = this.clock(); return !!f && t < Date.parse(f.started_at) + (f.planned + 5) * 60_000; }
-  #may(p: string) { return !!this.db.one('SELECT 1 x FROM logins WHERE profile_id=? AND expires_at>?', p, this.clock()) && this.db.one("SELECT value FROM settings WHERE profile_id=? AND key='toasts'", p)?.value !== 'false'; }
+  #may(p: string) { return !!this.db.one("SELECT 1 x FROM logins WHERE profile_id=? AND expires_at>? AND token_hash NOT LIKE 'ext:%'", p, this.clock()) && this.db.one("SELECT value FROM settings WHERE profile_id=? AND key='toasts'", p)?.value !== 'false'; }
   tick() {
     const now = new Date(this.clock()).toISOString();
     this.db.run('UPDATE tasks SET ringing=1 WHERE ringing=0 AND done_at IS NULL AND remind_at IS NOT NULL AND remind_at<=?', now);
     // Habits with a time: once that day, if not done yet, and not hours late.
     const day = dayOf(this.clock()), d = new Date(this.clock()), at = `${two(d.getHours())}:${two(d.getMinutes())}`, late = `${two(Math.max(0, d.getHours() - 3))}:${two(d.getMinutes())}`; for (const h of this.db.all('SELECT * FROM habits h WHERE remind IS NOT NULL AND remind<=? AND remind>=? AND ended IS NULL AND coalesce(told,\'\')<>? AND NOT EXISTS(SELECT 1 FROM habit_log l WHERE l.habit_id=h.id AND l.day=?)', at, late, day, day)) if (planned(h as any, day) && !this.held(h.profile_id)) { this.db.run('UPDATE habits SET told=? WHERE id=?', day, h.id); if (this.allowed(h.profile_id, 'habits') && this.#may(h.profile_id)) this.show(h.name, h.tiny && h.tiny !== h.name ? `Start small: ${h.tiny}` : h.cue); }
     // Windows shows a task only for people who are signed in here, so one person's list is not shown to another.
-    const due = this.db.all("SELECT t.* FROM tasks t WHERE t.ringing=1 AND t.told=0 AND t.done_at IS NULL AND EXISTS(SELECT 1 FROM logins l WHERE l.profile_id=t.profile_id AND l.expires_at>?) AND NOT EXISTS(SELECT 1 FROM settings s WHERE s.profile_id=t.profile_id AND s.key='toasts' AND s.value='false')", this.clock()).filter((r) => this.allowed(r.profile_id, 'todo') && (r.important || !this.held(r.profile_id)));
+    const due = this.db.all("SELECT t.* FROM tasks t WHERE t.ringing=1 AND t.told=0 AND t.done_at IS NULL AND EXISTS(SELECT 1 FROM logins l WHERE l.profile_id=t.profile_id AND l.expires_at>? AND l.token_hash NOT LIKE 'ext:%') AND NOT EXISTS(SELECT 1 FROM settings s WHERE s.profile_id=t.profile_id AND s.key='toasts' AND s.value='false')", this.clock()).filter((r) => this.allowed(r.profile_id, 'todo') && (r.important || !this.held(r.profile_id)));
     for (const r of due) this.db.run('UPDATE tasks SET told=1 WHERE id=?', r.id);
     if (due.length > 3) this.show(`${due.length} reminders are waiting`, due.slice(0, 3).map((r) => r.title).join('\n')); else for (const r of due) this.show(r.title, r.note.split('\n')[0].slice(0, 120));
   }

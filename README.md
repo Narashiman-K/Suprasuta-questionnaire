@@ -33,6 +33,9 @@ They are never combined. The rules are in `docs/MASTERY.md`.
 - **Focus** has a four-week attention programme, short exercises, a plan for your distractions, and timed sessions with one question at a time.
 - **Settings, Where your books are kept** changes the folder and can move your books.
 
+## The browser extension
+Suprasuta Focus and Learn puts a focus timer, calm breaks, today's tasks, revision and "save this page" behind one button in Edge, Chrome or Brave. Open `edge://extensions` (or `chrome://extensions`), switch on Developer mode, press Load unpacked and choose `release/Browser extension`. To connect it: Settings, Browser extension, Show a code, and type the code in the extension under Connect. For the website, press Connect the website there instead.
+
 ## Your data
 **`QnA-Built-by-apps/`** has one folder per book or pasted topic: the original file, `Questions and answers.md`, `My answers.md`, and two files (`qna.json`, `progress.json`) that let the app bring the book back without AI.
 Let the app change these files; edits made by hand are overwritten.

@@ -1,6 +1,6 @@
 {
   "name": "suprasuta-questionnaire",
-  "version": "20270101.7.0",
+  "version": "20270101.8.0",
   "private": true,
   "type": "module",
   "description": "Turns books and documents into evidence of understanding and retention.",
@@ -26,7 +26,7 @@
     "check": "npm run typecheck && npm test",
     "test:e2e:parts": "node tests/e2e/parts.ts",
     "build:extension": "vite build -c vite.extension.ts",
-    "test:e2e:extension": "node tests/e2e/extension.ts",
+    "test:e2e:extension": "node tests/e2e/extension.ts && node tests/e2e/extension-app.ts",
     "pack:extension": "npm run build:extension && node scripts/pack-extension.mjs"
   },
   "dependencies": {

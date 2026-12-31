@@ -14,6 +14,7 @@ import { FocusHome, Focusing } from './focus.tsx';
 import { remember, setOwner, takeResume, theme } from './remember.ts';
 import { Ai, Concept, Gaps, Home, Library, Revise, Settings, SignIn } from './screens.tsx';
 import { Foot, Gate } from './agree.tsx';
+import { useBridge } from './companion.tsx';
 import { Boot } from './online/place.tsx';
 import { Welcome } from './welcome.tsx';
 import { ExamsHome, ExamView, Paper } from './exams.tsx';
@@ -32,6 +33,7 @@ function Screens() {
   useEffect(() => { const f = () => { set(location.hash.slice(1) || 'home'); setMore(false); window.scrollTo(0, 0); void over.load(); void s.load(); document.querySelector<HTMLElement>('main')?.focus(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [over.load, s.load]);
   useEffect(() => { const m = new URLSearchParams(location.search).get('signin'); if (m) { history.replaceState(null, '', '/'); say(m); } }, []);
   useEffect(() => { if (s.data?.profile) happened('open'); }, [s.data?.profile?.id]);
+  useBridge(s.data?.profile?.id);
   if (s.data?.profile) setOwner(s.data.profile.id); if (s.data) setAllowed(s.data.features ?? {});
   useEffect(() => { void theme.get().then((t) => { if (t && !prefs.data) document.documentElement.dataset.theme = t; }); }, []); // the last look, before anyone has signed in
   useEffect(() => { if (prefs.data) { document.documentElement.dataset.theme = prefs.data.theme; void theme.set(prefs.data.theme); window.desktop?.look(prefs.data.theme); const { affirmations: _a, affirmationLists: _l, wish: _w, ...plain } = prefs.data; void remember('settings', plain); /* never what somebody wrote */ } }, [prefs.data]);

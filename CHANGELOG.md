@@ -2,9 +2,15 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
-## 20270101.7.0
-- Gaze Break, a browser extension for Edge, Chrome and Brave: one click on its button and the picture fills the screen, with the guide's voice, your sound and your affirmations. It can remind you of a break, at hours you choose. It works without the app and without internet, asks for no access to the pages you visit, and keeps everything in the browser.
-- The website finds the extension in the same browser and can send it your affirmations, lists and sentence, already spoken in your chosen voice if that voice was fetched. Nothing goes over the internet for this.
+## 20270101.8.0
+- A browser extension for Edge, Chrome and Brave: Suprasuta Focus and Learn. It began as Gaze Break (7.0) and now has four parts behind one button.
+- Rest: the gaze break with the guide's voice, your sound and your affirmations, a three-minute pause, a body scan, 5-4-3-2-1, and 16 quick puzzles that grow with you. Reminders of a break, and of looking far away for 20 seconds, only at hours you choose and never during the focus timer.
+- Focus: a timer of 10, 15, 25 or 45 minutes, with the minutes left on the button. The sites you list stay closed meanwhile. After ten slow seconds one can be opened for five minutes. The browser asks once for each site.
+- Learn: save a page, or the selected part of it, to your library, without menus and adverts. You choose whether questions are made on this computer, without AI, or with your AI services. The number of ideas that are due stands on the button, and five of them can be revised at once, with the same questions and the same marking as in the app.
+- Today: today's tasks and habits, ticked and added from the toolbar.
+- The extension connects to the Windows app with a six-digit code (Settings, Browser extension), or to the website while it is open in a tab. It reaches a few addresses of the app only: never keys, settings, files or other people, and it cannot delete anything. It can be disconnected from both sides.
+- When the app is closed, everything waits in the browser and arrives later, once.
+- The website can still send your affirmations to the extension, already spoken in your chosen voice.
 - The length of a gaze is remembered.
 
 ## 20261231.6.1

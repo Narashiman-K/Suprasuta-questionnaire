@@ -1,2 +1,8 @@
-.pop { width: 20rem; padding: .2rem } .pop h1 { font-size: 1.3rem } .popart { width: 4.6rem; flex: none } .pop .seg button { flex: 1 } .pop > .btn { width: 100%; text-align: center }
-.after { min-height: calc(100vh - 2rem); display: grid; place-items: center; text-align: center } .after p { font-size: 1.15rem; max-width: 46ch; margin: 0 auto }
+body:has(.pop) { background: var(--paper); padding: .9rem; min-height: 0 }
+.pop { width: 21rem; gap: .8rem } .pop > div { gap: .7rem } .pop h2 { font-size: 1.12rem } .popart { width: 4.6rem; flex: none } .pop .seg { flex-wrap: nowrap } .pop .seg button { flex: 1; padding: 0 .4rem } .pop .btn.main:not(.small, .grow) { width: 100%; text-align: center } .pop > .btn.link { text-align: center } .pop .btn.grow { flex: 1 1 7rem }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem } .pick button { display: grid; justify-items: start; gap: .1rem; padding: .5rem .7rem; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--raised); font-weight: 600; font-size: .9rem; text-align: left; cursor: pointer } .pick button:hover { border-color: var(--accent) } .pick .faint { font-weight: 450; font-size: .8rem }
+.bigtime { font: 600 3rem/1.1 var(--serif); font-variant-numeric: tabular-nums; margin: 0; text-align: center } .live { display: inline-block; width: .5rem; height: .5rem; margin-left: .35rem; border-radius: 50%; background: var(--good); vertical-align: middle } [aria-selected=true] .live { background: currentColor }
+.ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; max-height: 14rem; overflow-y: auto } .ticks span { overflow-wrap: anywhere } .steps { margin: 0; padding-left: 1.3rem; display: grid; gap: .3rem }
+.after { min-height: calc(100vh - 2rem); display: grid; place-items: center; text-align: center } .after p { font-size: 1.15rem; max-width: 46ch; margin: 0 auto } .after .bigtime { font-size: 4rem }
+.middle { min-height: calc(100vh - 2rem); display: grid; align-items: center } .middle > div { width: 100%; font-size: 1.12rem }
+.inline { grid-template-columns: auto 1fr; align-items: center; gap: .8rem } .pop .popart { width: 4rem }

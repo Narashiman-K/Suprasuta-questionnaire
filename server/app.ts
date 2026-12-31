@@ -31,6 +31,7 @@ import { isFeature, PURPOSES } from '../shared/features.ts';
 import { welcomeRoutes } from './welcome.ts';
 import { examRoutes, ideasFor } from './exams.ts';
 import { Access, adminRoutes, off } from './admin.ts';
+import { companionRoutes, Door } from './companion.ts';
 import { Reminders, taskRoutes } from './tasks.ts';
 import { soundRoutes } from './sounds.ts';
 import { DEVICE, guideOf, speechRoutes, whisperOf } from './speech.ts';
@@ -55,7 +56,7 @@ export async function buildApp(d: Deps) {
   const { db, router, study, jobs, lib, signIn, voice } = d;
   const app = Fastify({ logger: false, bodyLimit: 5_000_000, trustProxy: false });
   await app.register(multipart, { limits: { files: 1, fileSize: 4e9, fields: 6 } });
-  const files = path.join(d.dataDir, 'files'), access = new Access(db); router.cloudFor = (p) => access.can(p, 'cloud');
+  const files = path.join(d.dataDir, 'files'), access = new Access(db), door = new Door(db); router.cloudFor = (p) => access.can(p, 'cloud');
   const need = (req: FastifyRequest, feature: string) => { if (!access.can(req.profile, feature)) throw new Bad(off(feature), 403); };
 
   const pkg = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string; release?: string }, VERSION = pkg.release ?? pkg.version; // yyyymmdd.main.minor; Windows itself only accepts small numbers, so its package carries both
@@ -66,6 +67,9 @@ export async function buildApp(d: Deps) {
     reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'permissions-policy': 'microphone=(self), camera=(), geolocation=()', 'cache-control': req.url.startsWith('/assets/') ? 'max-age=31536000, immutable' : 'no-store',
       'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" });
     if (!hosts.has(req.headers.host ?? '')) return reply.code(403).send({ error: 'This app only answers on this computer.' });
+    const guest = door.knock(req); if (guest) { // the browser extension, with its own pass and a few addresses only
+      if ('error' in guest) return reply.code(guest.status).send({ error: guest.error }); if (!guest.profile) return; const no = access.stops(guest.profile, req.method, req.url.split('?')[0]); if (no) return reply.code(403).send({ error: no, off: true }); req.profile = guest.profile; return;
+    }
     if (d.desktop && !d.desktop.ours(req.headers['x-suprasuta-window'])) {
       const q = req.query as Record<string, string>, back = req.method === 'GET' && /^\/(oauth\/callback)?\?/.test(req.url) && signIn.waiting(q?.state);
       if (back) d.desktop.tell('signin', req.url);
@@ -244,9 +248,10 @@ export async function buildApp(d: Deps) {
       return await addDoc(req.profile, id, path.basename(part.filename, path.extname(part.filename)), kind, full, path.basename(part.filename.replaceAll('\\', '/')), size, mode);
     } catch (e) { await rm(full, { force: true }); throw e; }
   });
+  const addText = async (profile: string, name: string, text: string, mode: string) => { const id = newId(); await writeFile(path.join(files, `${id}.md`), text, { flag: 'wx' }); const title = name || text.replace(/^[#\s]+/, '').split(/\s+/).slice(0, 7).join(' '); return addDoc(profile, id, title, 'md', path.join(files, `${id}.md`), `${title}.md`, Buffer.byteLength(text), mode); };
   app.post('/api/documents/text', async (req) => {
     const b = z.object({ title: z.string().trim().max(200), text: z.string().trim().min(40, 'Paste at least a few sentences.').max(4_500_000), mode: Mode }).safeParse(req.body); if (!b.success) throw new Bad(b.error.issues[0].message);
-    const id = newId(); await writeFile(path.join(files, `${id}.md`), b.data.text, { flag: 'wx' }); const title = b.data.title || b.data.text.replace(/^[#\s]+/, '').split(/\s+/).slice(0, 7).join(' '); return addDoc(req.profile, id, title, 'md', path.join(files, `${id}.md`), `${title}.md`, Buffer.byteLength(b.data.text), b.data.mode);
+    return addText(req.profile, b.data.title, b.data.text, b.data.mode);
   });
   const jobsOf = (doc: string) => db.all("SELECT id, type, payload, state, done, total, message, retry_at FROM jobs WHERE document_id=? AND state NOT IN ('done','cancelled') ORDER BY seq", doc).map((j) => ({ ...j, payload: undefined, ...(j.type === 'process' ? JSON.parse(j.payload) : {}) }));
   const docOut = (p: string, x: Row) => ({ id: x.id, title: x.title, kind: x.kind, bytes: x.bytes, pages: x.pages, paged: !!x.paged, mode: x.ai_mode, autoContinue: !!x.auto_continue, coverageMode: x.coverage_mode, editionChoice: x.edition_choice, status: x.status, error: x.error, createdAt: x.created_at, summary: study.summary(p, x.id), jobs: jobsOf(x.id) });
@@ -381,6 +386,7 @@ export async function buildApp(d: Deps) {
     const marking = a.mode === 'mcq' && o ? (want > 1 ? markChoices(o, mine) : markChoice(o, mine[0])) : await markWritten(router, profile, q.ai_mode, { prompt: study.asked(q), reference: q.reference, points: JSON.parse(q.points), level: q.level, source: study.sourceText(q.concept_id), answer: a.answer, weights: study.weights(profile) }, { useAi: await study.useAi(profile, q.ai_mode) });
     lib.touch(q.document_id); return { attempt: study.record(profile, q, { mode: a.mode, answer: a.mode === 'mcq' && o ? [...mine].sort().map((i) => o[i].text).join('; ') : a.answer, felt: a.felt, hints: 0, revealed: false }, marking), marking };
   } });
+  companionRoutes(app, { db, door, study, access, version: VERSION, port: d.port, addText });
   adminRoutes(app, { db, access, clock: () => study.clock(), who });
   const ownAttempt = (req: FastifyRequest) => { const a = db.one('SELECT * FROM attempts WHERE id=? AND profile_id=?', (req.params as any).id, req.profile); if (!a) throw new NotFound('Answer not found.'); return a; };
   // A second examiner, from a different provider when there is one, marks again without being told the first mark. A dispute can never lower a mark.
