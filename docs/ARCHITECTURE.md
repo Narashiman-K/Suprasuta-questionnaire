@@ -107,3 +107,10 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 
 ## Deleting a folder that is in use
 `Library.remove` tries at once, then after 1, 2, 4 ... seconds, and again after the next start (`still-to-remove.json` in the folder of this computer). It never touches a folder that a book uses or that got new files since.
+
+## The browser extension
+- `extension/` holds only what a browser extension needs: a small window (popup), its page (setup), the window of a break, and a background file. The gaze itself is `web/src/settle.tsx`, the same as in the app. `extension/src/road.ts` answers the few requests that the app's server would answer, from `chrome.storage.local` and IndexedDB.
+- `npm run build:extension` makes `dist-extension`; `npm run pack:extension` also makes the folder to load by hand and the zip for the stores. The code is not minified, because the stores want to read it.
+- Rights: storage, alarms, notifications. No access to pages. `externally_connectable` lets only the app's own website speak to it, `shared/companion.ts` checks every message, and nothing goes back except "yes" and the version.
+- The stores give the extension another address than the folder version. Add it to `EXTENSIONS` in `shared/companion.ts`, or the website will not find the store version.
+- Browsers accept no version part above 65535, so the technical version is `7.0`, and `version_name` shows `yyyymmdd.main.minor`.

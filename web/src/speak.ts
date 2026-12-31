@@ -1,5 +1,5 @@
 // Plays natural voices, either as they are or softly in the background. One sound system is shared, so voices and bell blend with whatever else is playing.
-import { send } from './lib.tsx';
+import { EXTENSION, send } from './lib.tsx';
 import { recording } from '../../shared/guidance.ts';
 /** The voice is not on this device yet, and these words were not recorded beforehand. */
 export class NoVoice extends Error { constructor() { super('To hear these words, fetch the voice first. The button is just below.'); } }
@@ -30,13 +30,20 @@ export function play(b: AudioBuffer, volume: number, soft = false): Playing {
 // ---- other languages: the voices that belong to Windows, Android or the browser. Only those that work on the device itself are used, so no words leave it.
 export const isDevice = (v: string) => v.startsWith('device:');
 export async function deviceVoices(): Promise<SpeechSynthesisVoice[]> {
-  const s = globalThis.speechSynthesis; if (!s) return []; const list = () => s.getVoices().filter((v) => v.localService && !/^en([-_]|$)/i.test(v.lang));
+  const s = globalThis.speechSynthesis; if (!s) return []; const list = () => s.getVoices().filter((v) => v.localService && (EXTENSION || !/^en([-_]|$)/i.test(v.lang)));
   if (!s.getVoices().length) await new Promise<void>((ok) => { const t = setTimeout(ok, 1500); s.addEventListener('voiceschanged', () => { clearTimeout(t); ok(); }, { once: true }); }); return list();
 }
 export async function playDevice(text: string, voice: string, volume: number): Promise<Playing> {
   const [, lang, ...name] = voice.split(':'), all = await deviceVoices(), v = all.find((x) => x.name === name.join(':') && x.lang === lang) ?? all.find((x) => x.lang.replace('_', '-') === lang) ?? all.find((x) => x.lang.slice(0, 2) === lang.slice(0, 2)); if (!v) throw new Error('This device has no voice for that language. Windows: Settings, Time and language, Speech, Add voices.');
   const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.volume = Math.min(1, volume); u.rate = 0.85; u.pitch = DEEPER; let end = () => {}; const done = new Promise<void>((ok) => { end = ok; u.onend = () => ok(); u.onerror = () => ok(); setTimeout(ok, 60_000); }); speechSynthesis.speak(u);
   return { done, seconds: text.length / 12, stop() { speechSynthesis.cancel(); end(); } };
+}
+/** The language of a line, as far as its letters tell. */
+export const tongue = (t: string) => ([[/[\u0900-\u097f]/, 'hi'], [/[\u0c80-\u0cff]/, 'kn'], [/[\u0b80-\u0bff]/, 'ta'], [/[\u0c00-\u0c7f]/, 'te'], [/[\u0d00-\u0d7f]/, 'ml'], [/[\u0980-\u09ff]/, 'bn'], [/[\u0a80-\u0aff]/, 'gu']] as [RegExp, string][]).find(([r]) => r.test(t))?.[1] ?? 'en';
+const WOMEN = /\b(zira|hazel|susan|heera|linda|aria|jenny|eva|catherine|kalpana|swara|samantha|karen|moira|tessa|victoria|female|sabina|caroline|nathalie|google us english|google हिन्दी)\b/i;
+/** The computer's own voice that comes closest to a narrator: the language of the words first, then woman or man, then the accent. */
+export function closest(all: { lang: string; name: string }[], text: string, narrator: string): string {
+  const l = tongue(text), accent = narrator[0] === 'b' ? 'en-GB' : 'en-US', woman = narrator[1] !== 'm', fit = (v: { lang: string; name: string }) => Number(WOMEN.test(v.name) === woman) * 2 + Number(v.lang.replace('_', '-') === accent), v = all.filter((x) => x.lang.slice(0, 2) === l).sort((a, b) => fit(b) - fit(a))[0]; return v ? `device:${v.lang}:${v.name}` : `device:${l}:`;
 }
 /** One soft bell. */
 export function bell(volume = 0.13) { try { const { a, far } = sound(), v = a.createGain(), t = a.currentTime; v.connect(far); v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(volume, t + 0.04); v.gain.exponentialRampToValueAtTime(0.0001, t + 5); for (const [f, l] of [[396, 1], [793, 0.35], [1189, 0.12]]) { const o = a.createOscillator(), k = a.createGain(); o.frequency.value = f; k.gain.value = l; o.connect(k); k.connect(v); o.start(t); o.stop(t + 5); } } catch { /* no sound on this computer */ } }

@@ -2,6 +2,11 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270101.7.0
+- Gaze Break, a browser extension for Edge, Chrome and Brave: one click on its button and the picture fills the screen, with the guide's voice, your sound and your affirmations. It can remind you of a break, at hours you choose. It works without the app and without internet, asks for no access to the pages you visit, and keeps everything in the browser.
+- The website finds the extension in the same browser and can send it your affirmations, lists and sentence, already spoken in your chosen voice if that voice was fetched. Nothing goes over the internet for this.
+- The length of a gaze is remembered.
+
 ## 20261231.6.1
 - What I want to see: in Settings, every person has a tick for each of 24 parts, the same parts as in admin control. A tick works at once, stays after a restart, and concerns only this person. Library, Revise, Gaps and the AI page now have a tick of their own. The six purposes were added together before, so three of them showed nearly everything; they are now ready-made starting points.
 - What an administrator has switched off stays off and says so. What is allowed can always be hidden by the person.

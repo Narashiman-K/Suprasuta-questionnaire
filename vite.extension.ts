@@ -1,0 +1,15 @@
+// The browser extension: one folder for Chrome, Edge, Brave and others. Build with: npm run build:extension
+import react from '@vitejs/plugin-react';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import { EXTENSIONS, FOLDER_KEY, SITE } from './shared/companion.ts';
+import { gazeLines, IDEAS, RECORDED, SAMPLE, SPOKEN, TAKE, WISH } from './shared/guidance.ts';
+const here = import.meta.dirname, out = path.join(here, 'dist-extension'), full = JSON.parse(readFileSync(path.join(here, 'package.json'), 'utf8')).version as string, test = process.env.EXT_TEST_SITE ?? '';
+const rest: Plugin = { name: 'the-rest-of-the-extension', closeBundle() {
+  const need = new Set([SAMPLE, WISH, ...IDEAS, ...gazeLines(3, WISH).map((l) => l[1])]); for (const v of RECORDED) SPOKEN.forEach((t, i) => { if (!need.has(t)) return; const f = `spoken/${TAKE}/${v}/${String(i).padStart(2, '0')}.mp3`; mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); copyFileSync(path.join(here, 'web/public', f), path.join(out, f)); });
+  cpSync(path.join(here, 'extension/icons'), out, { recursive: true }); copyFileSync(path.join(here, 'LICENSE.txt'), path.join(out, 'LICENSE.txt'));
+  const icons = Object.fromEntries([16, 32, 48, 128].map((n) => [n, `icon-${n}.png`]));
+  writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ manifest_version: 3, key: FOLDER_KEY, name: 'Suprasuta Gaze Break', short_name: 'Gaze Break', version: full.split('.').slice(1).join('.'), version_name: full, description: 'Rest your eyes and your mind: a quiet full-screen picture, a gentle voice and your own affirmations, one click away.', homepage_url: SITE, minimum_chrome_version: '116', icons, action: { default_popup: 'popup.html', default_icon: icons, default_title: 'Gaze Break' }, options_page: 'setup.html', background: { service_worker: 'back.js', type: 'module' }, permissions: ['storage', 'alarms', 'notifications'], externally_connectable: { matches: [`${SITE}/*`, ...(test ? [`${test}/*`] : [])] }, content_security_policy: { extension_pages: "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'" } }, null, 2)); console.log(`Extension ${full}, address ${EXTENSIONS[0]}`);
+} };
+export default defineConfig({ root: 'extension', publicDir: false, base: './', define: { __ONLINE__: 'true', __EXTENSION__: 'true', __VERSION__: JSON.stringify(full), __TEST_SITE__: JSON.stringify(test || SITE) }, plugins: [react(), rest], build: { outDir: out, emptyOutDir: true, target: 'chrome116', minify: false, modulePreload: false, rollupOptions: { input: { popup: path.join(here, 'extension/popup.html'), setup: path.join(here, 'extension/setup.html'), break: path.join(here, 'extension/break.html'), back: path.join(here, 'extension/src/back.ts') }, output: { entryFileNames: '[name].js', chunkFileNames: 'parts/[name].js', assetFileNames: 'parts/[name][extname]' } } } });

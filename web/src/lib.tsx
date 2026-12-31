@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 export class ApiError extends Error { status: number; constructor(m: string, s: number) { super(m); this.status = s; } }
 /** True in the web version, where the app's own server runs inside the browser (web/src/online). */
 export const ONLINE = __ONLINE__;
+/** True in the browser extension, which uses the gaze screens only (extension/). */
+export const EXTENSION = __EXTENSION__;
 type Send = (url: string, init?: RequestInit) => Promise<Response>;
 let road: Send = (url, init) => fetch(url, init);
 export const takeRoad = (f: Send) => { road = f; };

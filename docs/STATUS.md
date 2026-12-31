@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 31 December 2026. Version 20261231.6.1 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
+Last updated: 1 January 2027. Version 20270101.7.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
 
 ## Done
 | Area | What works |
@@ -24,6 +24,7 @@ Last updated: 31 December 2026. Version 20261231.6.1 (yyyymmdd.main.minor), The 
 | Memory | FSRS revision queue, adjustable dates, knowledge gaps, coverage map |
 | AI | 18 providers, several keys each, encrypted, failover, daily limit, paid use off by default; Ollama and a built-in engine need no key |
 
+- Gaze Break, a browser extension with one-click breaks, reminders and the affirmations of the app (7.0)
 - Mock exams from pasted official objectives: ideas and gaps for each objective, a timed exam, a result with next steps, and readiness over weeks (6.0)
 - First start with six purposes and a lesson of our own; no part of the app stands in the way of selling it (5.0)
 - Scenarios from the learner's own book in three styles, and admin control with 24 switches, seven audiences, three roles and a history (4.0)
@@ -31,7 +32,7 @@ Last updated: 31 December 2026. Version 20261231.6.1 (yyyymmdd.main.minor), The 
 ## Tested
 | Check | Result |
 |---|---|
-| Automated tests (Windows and Linux) | 184 of 184 |
+| Automated tests (Windows and Linux) | 188 of 188 |
 | Full journey in Edge on the Surface, with accessibility checks | Passed |
 | Live marking, Groq gpt-oss-120b | 7 of 7 sample answers as expected, in three runs |
 | Live marking, Ollama qwen3:8b on the Surface | First 6 of 7 as expected, about 30 seconds each; the run was cut off before the seventh |

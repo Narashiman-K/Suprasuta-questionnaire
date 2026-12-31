@@ -1,0 +1,2 @@
+.pop { width: 20rem; padding: .2rem } .pop h1 { font-size: 1.3rem } .popart { width: 4.6rem; flex: none } .pop .seg button { flex: 1 } .pop > .btn { width: 100%; text-align: center }
+.after { min-height: calc(100vh - 2rem); display: grid; place-items: center; text-align: center } .after p { font-size: 1.15rem; max-width: 46ch; margin: 0 auto }
