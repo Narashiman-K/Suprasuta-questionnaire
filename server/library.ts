@@ -5,7 +5,7 @@
 //   qna.json, progress.json    the same in full, so the app can bring a book back without using any AI
 // The database stays the working copy; these files are rewritten shortly after anything changes.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { copyFile, cp, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -38,8 +38,10 @@ export function safeName(t: string, max = 70) {
 export async function hashFile(f: string) { const h = createHash('sha256'); await pipeline(createReadStream(f), h); return h.digest('hex'); }
 
 export class Library {
-  db: Db; root: string; old: string; #dirty = new Set<string>(); #timer: NodeJS.Timeout | null = null;
-  constructor(db: Db, root: string, oldFiles: string) { this.db = db; this.root = root; this.old = oldFiles; mkdirSync(root, { recursive: true }); }
+  db: Db; root: string; old: string; #dirty = new Set<string>(); #going = new Map<string, { at: number; tries: number }>(); #timer: NodeJS.Timeout | null = null;
+  /** `local` is a folder of this computer only, for what does not concern other devices. */
+  constructor(db: Db, root: string, oldFiles: string, local = oldFiles) { this.db = db; this.root = root; this.old = oldFiles; this.#local = local; mkdirSync(root, { recursive: true }); try { for (const [k, at] of Object.entries(JSON.parse(readFileSync(this.#list, 'utf8')))) this.#going.set(k, { at: Number(at), tries: 0 }); } catch { /* nothing was left over */ } }
+  #local: string; get #list() { return path.join(this.#local, 'still-to-remove.json'); }
   /** In the web version a book's file may still be in the cloud drive; this brings it here before it is opened. */
   near: (file: string) => Promise<void> = async () => {};
   dirOf(d: Row) { return path.join(d.root ?? this.root, d.folder); }
@@ -93,8 +95,8 @@ export class Library {
     this.flush();
   }
   touch(doc: string) { this.#dirty.add(doc); }
-  start() { this.#timer ??= setInterval(() => this.flush(), 2000); }
-  stop() { if (this.#timer) clearInterval(this.#timer); this.#timer = null; this.flush(); }
+  start() { this.#again(); this.#timer ??= setInterval(() => this.flush(), 2000); }
+  stop() { clearTimeout(this.#later!); if (this.#timer) clearInterval(this.#timer); this.#timer = null; this.flush(); }
   flush() { for (const id of [...this.#dirty]) { this.#dirty.delete(id); try { this.save(id); } catch (e) { this.#dirty.add(id); if (!['EPERM', 'EBUSY', 'ENOENT'].includes((e as any).code)) console.error('Could not update the saved folder, will try again:', (e as Error).message); } } }
 
   save(id: string) {
@@ -122,7 +124,7 @@ export class Library {
   saved(profile: string): Saved[] {
     const id = (root: string, folder: string) => `${root}|${folder}`.toLowerCase(), used = new Set(this.db.all('SELECT folder, root FROM documents').map((r) => id(r.root ?? this.root, String(r.folder)))), people = new Set(this.db.all('SELECT id FROM profiles').map((r) => r.id));
     return this.roots(profile).flatMap((root, i) => { let dirs: string[] = []; try { dirs = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { /* a drive that is not connected */ }
-      return dirs.filter((n) => !used.has(id(root, n))).flatMap((n) => { const x = this.#summary(root, n); return x && (x.owner === profile || !people.has(x.owner)) ? [{ ...x, key: `${i}/${n}` }] : []; }); });
+      return dirs.filter((n) => !used.has(id(root, n)) && !this.#going.has(path.join(root, n))).flatMap((n) => { const x = this.#summary(root, n); return x && (x.owner === profile || !people.has(x.owner)) ? [{ ...x, key: `${i}/${n}` }] : []; }); });
   }
   #summary(root: string, folder: string) {
     const k = path.join(root, folder), c = this.#cache.get(k); if (c && Date.now() - c.at < 30_000) return c.v;
@@ -161,7 +163,31 @@ export class Library {
   }
   forget(doc: string) { this.#dirty.delete(doc); this.#cache.clear(); }
   eraseSaved(profile: string, key: string) { const at = this.#place(profile, key); if (at) this.erase(at.folder, at.root); }
-  erase(folder: string, root: string | null = null) { const dir = path.join(root ?? this.root, folder); if (folder && folder === path.basename(folder) && folder !== '..' && folder !== '.') rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); this.#cache.clear(); }
+/** Deletes a book's folder. OneDrive or another program may hold it for a moment. The book is gone from the app either way, so that is no error: false means the rest of the folder goes a little later. */
+  erase(folder: string, root: string | null = null): boolean {
+    this.#cache.clear(); if (!folder || folder !== path.basename(folder) || folder === '..' || folder === '.') return true;
+    return this.remove(path.join(root ?? this.root, folder));
+  }
+  /** Removes one folder now, or as soon as other programs let go of it. */
+  remove(dir: string): boolean {
+    if (this.#gone(dir)) return true; this.#going.set(dir, { at: Date.now(), tries: 0 }); this.#noteGoing(); this.#again(); return false;
+  }
+  /** Replaced in tests, to play a program that holds a folder. */
+  wipe = (dir: string) => rmSync(dir, { recursive: true, force: true, maxRetries: 2, retryDelay: 60 });
+  #gone(dir: string) {
+    const go = () => { try { this.wipe(dir); return !existsSync(dir); } catch { return false; } }, free = (d: string) => { try { chmodSync(d, 0o777); for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) free(path.join(d, e.name)); else if (e.isFile()) chmodSync(path.join(d, e.name), 0o666); } catch { /* the next try decides */ } };
+    try { rmSync(path.join(dir, 'qna.json'), { force: true }); } catch { /* then the folder is still held */ } if (go()) return true; free(dir); return go(); // files marked "read-only" are freed first
+  }
+  #noteGoing() { try { if (this.#going.size) { mkdirSync(this.#local, { recursive: true }); writeFileSync(this.#list, JSON.stringify(Object.fromEntries([...this.#going].map(([k, x]) => [k, x.at])))); } else rmSync(this.#list, { force: true }); } catch { /* it is tried again anyway while the app runs */ } }
+  /** Tries again after 1, 2, 4 … seconds, at most every ten minutes, and after the next start. A folder that is in use again, or that got new files since, is left alone. */
+  #again() {
+    const least = Math.min(...[...this.#going.values()].map((x) => x.tries)); if (!Number.isFinite(least)) return; clearTimeout(this.#later!);
+    this.#later = setTimeout(() => { for (const [dir, x] of [...this.#going]) { const used = this.db.all('SELECT folder, root FROM documents').some((d) => path.join(d.root ?? this.root, String(d.folder)).toLowerCase() === dir.toLowerCase()); if (used || this.#newer(dir, x.at) || this.#gone(dir)) this.#going.delete(dir); else x.tries++; } this.#noteGoing(); this.#cache.clear(); this.#again(); }, Math.min(600_000, 1000 * 2 ** least)); this.#later.unref?.();
+  }
+  #later: NodeJS.Timeout | null = null;
+  #newer(dir: string, at: number): boolean { try { return readdirSync(dir, { withFileTypes: true }).some((e) => (e.isDirectory() ? this.#newer(path.join(dir, e.name), at) : statSync(path.join(dir, e.name)).mtimeMs > at + 2000)); } catch { return false; } }
+  /** How many folders are still held by another program. */
+  get waiting() { return this.#going.size; }
 }
 
 // The learner may choose any ordinary folder of their own, but not Windows itself, program folders, a whole drive's root clutter, or network addresses.

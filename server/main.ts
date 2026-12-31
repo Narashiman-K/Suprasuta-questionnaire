@@ -55,7 +55,7 @@ beforeUpdate();
 const db = new Db(dbFile);
 const store = path.basename(dataDir) === 'data' ? new FolderStore(path.dirname(dataDir)) : new FolderStore(dataDir, 'data/');
 const router = new Router(db, loadMasterKey(work, dataDir));
-const study = new Study(db, router), lib = new Library(db, path.resolve(process.env.SQ_LIBRARY ?? (process.env.SQ_DATA ? path.join(dataDir, 'QnA-Built-by-apps') : path.join(home, 'QnA-Built-by-apps'))), path.join(dataDir, 'files')), jobs = new Jobs(study, lib);
+const study = new Study(db, router), lib = new Library(db, path.resolve(process.env.SQ_LIBRARY ?? (process.env.SQ_DATA ? path.join(dataDir, 'QnA-Built-by-apps') : path.join(home, 'QnA-Built-by-apps'))), path.join(dataDir, 'files'), work), jobs = new Jobs(study, lib);
 await lib.migrate();
 moveOut('speech'); moveOut('voice-cache'); // up to version 2.1 these large files were in the learning folder, and so in the cloud
 const voice = new LocalWhisper(path.join(work, 'speech')), narrator = new Narrator(path.join(work, 'speech'));
@@ -73,7 +73,7 @@ desk?.onStop(stop); process.on('SIGINT', stop); process.on('SIGTERM', stop); pro
 
 function moveOut(name: string) {
   const from = path.join(dataDir, name), to = path.join(work, name); if (!existsSync(from) || path.resolve(from) === path.resolve(to)) return;
-  try { cpSync(from, to, { recursive: true, force: false }); const same = (a: string, b: string): boolean => readdirSync(a, { withFileTypes: true }).every((f) => { const x = path.join(a, f.name), y = path.join(b, f.name); return existsSync(y) && (f.isDirectory() ? same(x, y) : statSync(x).size === statSync(y).size); }); if (same(from, to)) rmSync(from, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { console.error(`Moving ${name}:`, (e as Error).message); }
+  try { cpSync(from, to, { recursive: true, force: false }); const same = (a: string, b: string): boolean => readdirSync(a, { withFileTypes: true }).every((f) => { const x = path.join(a, f.name), y = path.join(b, f.name); return existsSync(y) && (f.isDirectory() ? same(x, y) : statSync(x).size === statSync(y).size); }); if (same(from, to)) lib.remove(from); } catch (e) { console.error(`Moving ${name}:`, (e as Error).message); }
 }
 // The first time this computer opens a folder: it takes a copy of what is there. Everything, because the folder may come from version 1.8 or earlier, where AI keys were kept in the same file.
 function adopt() {

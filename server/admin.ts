@@ -19,10 +19,12 @@ export class Access {
   person(profile: string): Policy { return Object.fromEntries(this.db.all('SELECT key, value FROM policy_person WHERE profile_id=?', profile).map((r) => [r.key, r.value])); }
   /** What the person said they are here for, or null when they were never asked. */
   mine(profile: string): string[] | null { const r = this.db.one("SELECT value FROM settings WHERE profile_id=? AND key='purposes'", profile); try { const v = r && JSON.parse(r.value); return Array.isArray(v) ? v : null; } catch { return null; } }
-  of(profile: string | null): Effect { return resolve(this.everybody(), profile ? this.person(profile) : {}, profile ? this.mine(profile) ?? [] : []); }
+  /** The parts this person has switched on or off for themselves in Settings. */
+  parts(profile: string): Policy { const r = this.db.one("SELECT value FROM settings WHERE profile_id=? AND key='parts'", profile); try { const v = r && JSON.parse(r.value); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } }
+  of(profile: string | null): Effect { return profile ? resolve(this.everybody(), this.person(profile), this.mine(profile) ?? [], this.parts(profile)) : resolve(this.everybody()); }
   can(profile: string | null, feature: string) { return this.of(profile).on[feature] === true; }
   /** A sentence when an address is switched off, or null. */
-  stops(profile: string | null, method: string, path: string): string | null { const x = this.of(profile), f = blocked(x.on, method, path); return f ? (x.own && x.why[f] === 'From their own choice' ? `“${nameOf(f)}” is not among the parts you chose. You can add it in Settings.` : off(f)) : null; }
+  stops(profile: string | null, method: string, path: string): string | null { const x = this.of(profile), f = blocked(x.on, method, path); return f ? (x.may[f] ? `You have hidden “${nameOf(f)}”. You can show it again in Settings.` : off(f)) : null; }
 }
 export const off = (feature: string) => `“${nameOf(feature)}” is switched off by your administrator.`;
 

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 30 December 2026. Version 20261230.6.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
+Last updated: 31 December 2026. Version 20261231.6.1 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
 
 ## Done
 | Area | What works |
@@ -26,12 +26,12 @@ Last updated: 30 December 2026. Version 20261230.6.0 (yyyymmdd.main.minor), The 
 
 - Mock exams from pasted official objectives: ideas and gaps for each objective, a timed exam, a result with next steps, and readiness over weeks (6.0)
 - First start with six purposes and a lesson of our own; no part of the app stands in the way of selling it (5.0)
-- Scenarios from the learner's own book in three styles, and admin control with 21 switches, seven audiences, three roles and a history (4.0)
+- Scenarios from the learner's own book in three styles, and admin control with 24 switches, seven audiences, three roles and a history (4.0)
 
 ## Tested
 | Check | Result |
 |---|---|
-| Automated tests (Windows and Linux) | 177 of 177 |
+| Automated tests (Windows and Linux) | 184 of 184 |
 | Full journey in Edge on the Surface, with accessibility checks | Passed |
 | Live marking, Groq gpt-oss-120b | 7 of 7 sample answers as expected, in three runs |
 | Live marking, Ollama qwen3:8b on the Surface | First 6 of 7 as expected, about 30 seconds each; the run was cut off before the seventh |

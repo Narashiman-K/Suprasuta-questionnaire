@@ -22,7 +22,3 @@ export function Welcome({ name, ask, books, done }: { name: string; ask: boolean
         {(!study || mine.includes('mind')) && <section className="card teal stack"><h2>{study ? 'Or take three calm minutes' : 'Take three calm minutes'}</h2><p>Check in with yourself, come back to the breath, and begin with a quiet mind.</p><div><Act className={study ? '' : 'main'} run={() => end('brain')}>Go to Brain</Act></div></section>}
         <div className="row">{ask && <button className="btn" onClick={() => setStep(1)}>Back</button>}<Act run={() => end('home')}>Just look around</Act></div></>}</div>;
 }
-export function PurposeCard({ value, save }: { value: string[]; save: (v: string[]) => Promise<unknown> }) {
-  const [v, set] = useState(value), same = [...v].sort().join() === [...value].sort().join();
-  return <section className="card violet stack"><h2>What you are here for</h2><p className="soft">{value.length ? 'You see only what helps with this.' : 'Nothing is chosen, so you see every part of the app.'} Parts you leave out are hidden. Nothing is deleted, and reminders of hidden parts stay quiet.</p><Purposes value={v} set={set} /><div className="row"><Act className="small" disabled={same} run={() => save(v)}>Save</Act>{value.length > 0 && <Act className="small" run={() => { set([]); return save([]); }}>Show me everything</Act>}</div></section>;
-}

@@ -1,6 +1,6 @@
 {
   "name": "suprasuta-questionnaire",
-  "version": "20261230.6.0",
+  "version": "20261231.6.1",
   "private": true,
   "type": "module",
   "description": "Turns books and documents into evidence of understanding and retention.",
@@ -23,7 +23,8 @@
     "test:e2e:start": "node tests/e2e/start.ts",
     "test:e2e:exams": "node tests/e2e/exams.ts",
     "test:e2e:more": "node tests/e2e/more.ts",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "test:e2e:parts": "node tests/e2e/parts.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
@@ -48,6 +49,7 @@
     "buffer": "^6.0.3",
     "esbuild": "^0.28.2",
     "kokoro-js": "^1.2.1",
+    "mp4-muxer": "^5.2.2",
     "onnxruntime-web": "^1.31.0-dev.20260914-8d85527a0",
     "path-browserify": "^1.0.1",
     "playwright": "^1.66.1",

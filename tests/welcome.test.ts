@@ -17,7 +17,7 @@ test('purposes: several are joined, an administrator comes first, and own data i
 test('first start: a new person is asked once, and the choice can be changed', async () => {
   const w = await world(); await w.call('POST', '/api/profiles', { name: 'Asha', password: 'long enough' }); const s = async () => (await w.call('GET', '/api/session')).body; let x = await s(); assert.deepEqual([x.welcome, x.chosen, x.own], [true, true, false]);
   assert.equal((await w.call('PUT', '/api/settings', { purposes: ['certificate'] })).status, 200); x = await s(); assert.deepEqual([x.welcome, x.own, x.features.habits, x.features.cases], [false, true, false, true]);
-  const no = await w.call('GET', '/api/habits'); assert.equal(no.status, 403); assert.match(no.body.error, /not among the parts you chose/); assert.equal((await w.call('PUT', '/api/settings', { purposes: ['spy'] })).status, 400);
+  const no = await w.call('GET', '/api/habits'); assert.equal(no.status, 403); assert.match(no.body.error, /You have hidden “Habits”/); assert.equal((await w.call('PUT', '/api/settings', { purposes: ['spy'] })).status, 400);
   await w.call('PUT', '/api/settings', { purposes: [] }); x = await s(); assert.deepEqual([x.welcome, x.own, x.features.habits], [false, false, true]);
   await w.call('POST', '/api/admin/setup', { name: 'Boss', password: 'admin password 1', mine: 'long enough' }); w.db.run("INSERT INTO policy VALUES('audience','company','','')".replace(",'','')", w.db.all('PRAGMA table_info(policy)').slice(2).map(() => ",''").join('') + ')')); assert.equal((await s()).chosen, false, 'an administrator has chosen'); await w.close();
 });

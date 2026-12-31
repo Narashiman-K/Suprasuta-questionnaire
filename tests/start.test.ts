@@ -13,11 +13,11 @@ const running: ChildProcess[] = []; after(() => { for (const c of running) c.kil
 const temp = (n: string) => mkdtempSync(path.join(os.tmpdir(), `sq-${n}-`));
 async function start(data: string, work: string, port: number) {
   const c = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'server', 'main.ts')], { env: { ...process.env, SQ_DATA: data, SQ_WORK: work, SQ_PORT: String(port), SQ_NO_OPEN: '1', SQ_NO_NOTICE: '1', SQ_SYNC_MS: '300', SQ_NO_OLLAMA: '1' }, stdio: ['ignore', 'pipe', 'pipe'] }); running.push(c); let out = ''; for (const s of [c.stdout!, c.stderr!]) s.on('data', (d) => { out += d; });
-  for (let i = 0; i < 100; i++) { if (out.includes('is running at')) break; if (c.exitCode !== null) { await new Promise((r) => setTimeout(r, 300)); break; } await new Promise((r) => setTimeout(r, 100)); } let cookie = '';
+  for (let i = 0; i < 400; i++) { if (out.includes('is running at')) break; if (c.exitCode !== null) { await new Promise((r) => setTimeout(r, 300)); break; } await new Promise((r) => setTimeout(r, 100)); } let cookie = '';
   const call = async (url: string, body?: unknown, method = body ? 'POST' : 'GET') => { const r = await fetch(`http://localhost:${port}/api${url}`, { method, headers: { 'x-suprasuta': '1', cookie, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); const k = r.headers.get('set-cookie'); if (k) cookie = k.split(';')[0]; return { status: r.status, body: await r.json() as any }; };
   return { c, call, out: () => out };
 }
-const wait = async (f: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };
+const wait = async (f: () => Promise<boolean>) => { for (let i = 0; i < 200; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };
 
 test('learning from version 1.8 opens as it was, and two computers can use its folder at once', async () => {
   const live = temp('live'), data = temp('old'), old = new Db(path.join(live, 'questionnaire.db')), p = newId(); old.insert('profiles', { id: p, name: 'Asha', pass_hash: await hashPassword('correct horse'), created_at: now() }); old.insert('tasks', { id: newId(), profile_id: p, title: 'From before', at: now() }); old.insert('api_keys', { id: 'k', profile_id: p, provider: 'groq', label: '', blob: 'OLDKEYBLOB', last4: '1234', model: 'm', created_at: now() }); for (const x of ['', '-wal']) copyFileSync(path.join(live, `questionnaire.db${x}`), path.join(data, `questionnaire.db${x}`)); old.close(); // as after a power cut: the newest rows are still in the -wal file

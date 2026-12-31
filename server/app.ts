@@ -27,7 +27,7 @@ import { checkKeyShape, checkPassword, hashPassword, redact, sha, token } from '
 import { NotFound, Study } from './study.ts';
 import { teachRoutes } from './teach.ts';
 import { caseRoutes } from './cases.ts';
-import { PURPOSES } from '../shared/features.ts';
+import { isFeature, PURPOSES } from '../shared/features.ts';
 import { welcomeRoutes } from './welcome.ts';
 import { examRoutes, ideasFor } from './exams.ts';
 import { Access, adminRoutes, off } from './admin.ts';
@@ -109,7 +109,7 @@ export async function buildApp(d: Deps) {
   const welcome = (p: string) => access.mine(p) === null && !['SELECT 1 x FROM documents WHERE profile_id=? LIMIT 1', 'SELECT 1 x FROM habits WHERE profile_id=? LIMIT 1', 'SELECT 1 x FROM brain WHERE profile_id=? LIMIT 1', 'SELECT 1 x FROM tasks WHERE profile_id=? LIMIT 1'].some((q) => db.one(q, p));
   app.get('/api/session', async (req) => {
     const p = who(req), r = p ? db.one('SELECT id, name, pass_hash IS NOT NULL has_password FROM profiles WHERE id=?', p) : null;
-    const fx = access.of(p); return { version: VERSION, online: !!d.online, features: fx.on, audience: fx.audience, own: fx.own, welcome: p ? welcome(p) : false, chosen: p ? !access.everybody().audience && !access.person(p).audience : true, admin: !!db.one('SELECT 1 x FROM admins'), profile: r ? { ...r, linked: db.all('SELECT provider, email FROM identities WHERE profile_id=?', p!) } : null, profiles: db.all('SELECT name, pass_hash IS NOT NULL has_password FROM profiles ORDER BY name'), google: signIn.available('google'), microsoft: signIn.available('microsoft') };
+    const fx = access.of(p); return { version: VERSION, online: !!d.online, features: fx.on, may: fx.may, why: p ? fx.why : undefined, audience: fx.audience, own: fx.own, welcome: p ? welcome(p) : false, chosen: p ? !access.everybody().audience && !access.person(p).audience : true, admin: !!db.one('SELECT 1 x FROM admins'), profile: r ? { ...r, linked: db.all('SELECT provider, email FROM identities WHERE profile_id=?', p!) } : null, profiles: db.all('SELECT name, pass_hash IS NOT NULL has_password FROM profiles ORDER BY name'), google: signIn.available('google'), microsoft: signIn.available('microsoft') };
   });
   app.post('/api/profiles', async (req, reply) => {
     const b = z.object({ name: z.string().trim().min(1).max(60), password: z.string() }).parse(req.body);
@@ -171,9 +171,9 @@ export async function buildApp(d: Deps) {
   });
 
   // ---------- settings and AI
-  const Settings = z.object({ difficulty: z.enum(DIFFICULTIES as [string, ...string[]]), dailyTokens: z.number().int().min(10_000).max(50_000_000), ollamaModel: z.string().max(100), ollamaFallback: z.boolean(), prefer: z.enum(['free', 'order']), theme: z.enum(['auto', 'light', 'dark']), voice: z.enum(['whisper-small', 'whisper-base', 'cloud']), toasts: z.boolean(), affirmations: z.array(z.string().trim().min(1).max(200)).max(30), guideVoice: z.string().refine(isNarrator), purposes: z.array(z.enum(PURPOSES.map((p) => p.id) as [string, ...string[]])).max(PURPOSES.length), whisperVoice: z.string().refine((v) => !v || isNarrator(v) || DEVICE.test(v)), allowRelay: z.boolean(),
+  const Settings = z.object({ difficulty: z.enum(DIFFICULTIES as [string, ...string[]]), dailyTokens: z.number().int().min(10_000).max(50_000_000), ollamaModel: z.string().max(100), ollamaFallback: z.boolean(), prefer: z.enum(['free', 'order']), theme: z.enum(['auto', 'light', 'dark']), voice: z.enum(['whisper-small', 'whisper-base', 'cloud']), toasts: z.boolean(), affirmations: z.array(z.string().trim().min(1).max(200)).max(30), guideVoice: z.string().refine(isNarrator), purposes: z.array(z.enum(PURPOSES.map((p) => p.id) as [string, ...string[]])).max(PURPOSES.length), parts: z.record(z.string().refine(isFeature), z.enum(['on', 'off'])), wish: z.string().trim().max(200), affirmationLists: z.array(z.object({ name: z.string().trim().min(1).max(60), lines: z.array(z.string().trim().min(1).max(200)).min(1).max(30) })).max(30), whisperVoice: z.string().refine((v) => !v || isNarrator(v) || DEVICE.test(v)), allowRelay: z.boolean(),
     weights: z.object({ correctness: z.number().min(0).max(100), coverage: z.number().min(0).max(100), reasoning: z.number().min(0).max(100), clarity: z.number().min(0).max(100), application: z.number().min(0).max(100) }).refine((w) => w.correctness + w.coverage > 0) }).partial();
-  app.get('/api/settings', async (req) => { const x: any = { allowRelay: false, difficulty: 'adaptive', dailyTokens: 300_000, ollamaModel: '', ollamaFallback: false, prefer: 'free', theme: 'auto', voice: 'whisper-small', toasts: true, affirmations: [], guideVoice: HEART, whisperVoice: '', purposes: [], ...Object.fromEntries(db.all("SELECT key, value FROM settings WHERE profile_id=? AND key NOT LIKE 'library%' AND key NOT LIKE 'list:%' AND key<>'focusPlan'", req.profile).map((r) => [r.key, JSON.parse(r.value)])), weights: study.weights(req.profile) }; x.guideVoice = guideOf(x.guideVoice); x.whisperVoice = whisperOf(x.whisperVoice); return x; });
+  app.get('/api/settings', async (req) => { const x: any = { allowRelay: false, difficulty: 'adaptive', dailyTokens: 300_000, ollamaModel: '', ollamaFallback: false, prefer: 'free', theme: 'auto', voice: 'whisper-small', toasts: true, affirmations: [], affirmationLists: [], wish: '', parts: {}, guideVoice: HEART, whisperVoice: '', purposes: [], ...Object.fromEntries(db.all("SELECT key, value FROM settings WHERE profile_id=? AND key NOT LIKE 'library%' AND key NOT LIKE 'list:%' AND key<>'focusPlan'", req.profile).map((r) => [r.key, JSON.parse(r.value)])), weights: study.weights(req.profile) }; x.guideVoice = guideOf(x.guideVoice); x.whisperVoice = whisperOf(x.whisperVoice); return x; });
   app.put('/api/settings', async (req) => { for (const [k, v] of Object.entries(Settings.parse(req.body))) db.run('INSERT INTO settings VALUES(?,?,?) ON CONFLICT(profile_id,key) DO UPDATE SET value=excluded.value', req.profile, k, JSON.stringify(v)); return { ok: true }; });
   app.get('/api/ai', async (req) => ({
     providers: Object.values(PROVIDERS).map(({ freeModel: _f, baseUrl: _b, api: _a, ...p }) => p), ollama: await router.ollamaModels(), usedToday: router.usedToday(req.profile),
@@ -285,7 +285,7 @@ export async function buildApp(d: Deps) {
   });
   app.delete('/api/documents/:id', async (req) => { const x = study.ownDoc(req.profile, (req.params as any).id); const erase = (req.query as any).erase === '1' || x.status === 'failed';
     if (!erase) lib.save(x.id); // leaves the app, stays in its folder, and can be opened again without AI
-    db.run('DELETE FROM documents WHERE id=?', x.id); await jobs.release(x.id); lib.forget(x.id); if (erase) lib.erase(x.folder, x.root); return { ok: true }; });
+    db.run('DELETE FROM documents WHERE id=?', x.id); await jobs.release(x.id); lib.forget(x.id); return { ok: true, later: erase && !lib.erase(x.folder, x.root) }; });
   app.get('/api/saved', async (req) => lib.saved(req.profile).map(({ owner: _o, hash: _h, ...x }) => x));
   app.post('/api/saved/open', async (req) => { const b = z.object({ folder: z.string().min(1).max(200) }).parse(req.body); if (!lib.saved(req.profile).some((x) => x.key === b.folder)) throw new NotFound('This saved folder was not found.'); return { id: bring(req.profile, b.folder) }; });
   // ---- where books are kept

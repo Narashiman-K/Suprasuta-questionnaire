@@ -73,7 +73,8 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 ## Admin control
 - `shared/features.ts` is the one list of features, audiences, and the addresses that belong to them. A test fails when an address of the server has no feature and is not on the short list that always works.
 - `server/admin.ts`: `Access` answers "may this person use this?" for each request, for reminders, and inside the AI router for cloud AI. The screens only hide what the server refuses.
-- Order: a switch for the person, a switch for everybody, the audience. A part whose basis is off is off.
+- Order: a switch for the person, a switch for everybody, the audience. That gives what a person `may` have. From it the person hides what they do not want: their own ticks (setting `parts`), or else the purposes chosen at the first start. A person can never switch on what is not allowed. A part whose basis is off is off.
+- Parts marked `menu` (Library, Revise, Gaps, AI page) only show or hide a place; the server refuses nothing for them.
 - Administrators live in the learning folder (`admins`, `policy`, `policy_person`, `audit`), so they are shared between devices. Sessions live in memory only and end after 30 quiet minutes. The token is a header, not a cookie, so no other page can use it.
 - Limit: on a private computer the person who owns the files can open the database with other tools. Switches guide and organise there; they are not a lock against the owner of the computer. A company edition with a server of its own is needed for that (see the backlog, E27).
 
@@ -100,3 +101,9 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 
 ## The Windows app
 `windows/src/main.mjs` opens the window and starts the same server as a helper process. They talk through `server/desktop.ts`. The window sends a secret with every request, made fresh at each start, so no browser or other program can use the server. A Google or Microsoft sign-in opens in the real browser and is handed back to the window. The app stores only its own small settings in AppData; learning stays in the folder the learner chose, in the same layout as the browser version, so both can use it, one at a time (`data/one-at-a-time.lock`).
+
+## Moving pictures
+`web/src/movie.ts` draws every frame on purpose, so the result does not depend on the speed of the computer. GIF: our own writer, 125 frames for one breath, the last 1.5 seconds melt into the beginning. Video: WebCodecs and `mp4-muxer` (MIT), H.264 with AAC where the device has them, else VP9 or AV1 and Opus. The sound is mixed in one go by an `OfflineAudioContext`.
+
+## Deleting a folder that is in use
+`Library.remove` tries at once, then after 1, 2, 4 ... seconds, and again after the next start (`still-to-remove.json` in the folder of this computer). It never touches a folder that a book uses or that got new files since.

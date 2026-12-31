@@ -2,6 +2,15 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20261231.6.1
+- What I want to see: in Settings, every person has a tick for each of 24 parts, the same parts as in admin control. A tick works at once, stays after a restart, and concerns only this person. Library, Revise, Gaps and the AI page now have a tick of their own. The six purposes were added together before, so three of them showed nearly everything; they are now ready-made starting points.
+- What an administrator has switched off stays off and says so. What is allowed can always be hidden by the person.
+- Focus and Habits moved into Brain. Old links and reminders still open the right page.
+- Deleting a book no longer ends in "Something went wrong" when OneDrive holds its folder for a moment. The book is gone at once, and the folder is removed as soon as it is free, also after the next start.
+- The Windows app starts about eight seconds faster for people whose learning folder still held two old folders of version 2.1.
+- Gaze: save a picture as a moving GIF that repeats without a jump, or as an MP4 video from 10 seconds to 5 minutes, up to 4K, silent or with a sound of your choice and your affirmations.
+- Affirmations and your sentence are saved while you type, and the page says so. Several named lists can be kept. They belong to the profile, so every device that shares the learning has them.
+
 ## 20261230.6.0
 - Mock exams. Paste the official objectives of your exam. The app reads the parts, their percentages, the exam time and the number of questions, and asks only for what the text does not say. You can correct everything.
 - Somebody who chooses "Pass a certificate exam" at the first start is asked for the exam at once, and can also do it later.

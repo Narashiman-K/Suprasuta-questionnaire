@@ -8,6 +8,7 @@ Checked on 30 December 2026. A test fails when a new picture, sound or voice app
 | The narrator model and its voices | Fetched from Hugging Face when asked; voices packed with the app | hexgrad, Kokoro-82M; converted by onnx-community | Yes, Apache 2.0, with the notice |
 | Pronunciation dictionaries | `server/words` | hexgrad, Misaki | Yes, Apache 2.0, with the notice |
 | Pronunciation rules | `server/pronounce.ts` | Our own. Endings and stress follow the method described in Misaki | Yes |
+| Writing MP4 files | `mp4-muxer` | Vanilagy | Yes, MIT |
 | Speech recognition | Fetched from Hugging Face when asked | OpenAI, Whisper; converted by onnx-community | Yes, MIT or Apache 2.0 |
 | Gaze pictures, thirteen | `web/src/scenes.ts`, `web/src/settle.tsx` | Drawn by our own code. The owner showed pictures he liked; no picture of others was copied into the app | Yes. The owner should confirm that none of the shapes is somebody's protected design |
 | Bell and seven soft notes | `web/src/speak.ts`, `web/src/settle.tsx` | Made by our own code | Yes |
