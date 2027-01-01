@@ -95,14 +95,12 @@ const RULES: { at: RegExp; any: string[] }[] = [
   { at: /^\w+ \/api\/(progress|report)\b/, any: ['progress'] },
   { at: /^\w+ \/api\/(files|records)\b|^\w+ \/api\/tasks\/[^/]+\/files\b/, any: ['files'] },
   { at: /^GET \/api\/me\/export$|^POST \/api\/me\/import$|^GET \/api\/records\/[^/]+\/csv$/, any: ['export'] },
-  { at: /^POST \/api\/companion\/(next|page)$/, any: ['learn'] },
-  { at: /^POST \/api\/companion\/page$/, any: ['upload'] },
   { at: /^POST \/api\/profiles$/, any: ['join'] },
   { at: /^\w+ \/api\/ai\/(keys|check)\b/, any: ['keys'] },
   { at: /^\w+ \/api\/ai\/share\b/, any: ['keyshare'] },
 ];
 /** Addresses that always work, because the app cannot run without them. Everything else must have a rule. */
-export const ALWAYS = [/^\w+ \/api\/admin\b/, /^GET \/api\/(session|settings|overview|ai|levels|sync|voice)$/, /^PUT \/api\/settings$/, /^POST \/api\/(login|session\/end|sync|me\/password|me\/delete)$/, /^POST \/api\/signin\//, /^\w+ \/api\/companion(\/(links|code|end|pair))?$/, /^POST \/api\/jobs\//];
+export const ALWAYS = [/^\w+ \/api\/admin\b/, /^GET \/api\/(session|settings|overview|ai|levels|sync|voice)$/, /^PUT \/api\/settings$/, /^POST \/api\/(login|session\/end|sync|me\/password|me\/delete)$/, /^POST \/api\/signin\//, /^POST \/api\/jobs\//];
 /** The features an address belongs to, one list for each rule. */
 export const rulesFor = (method: string, path: string) => RULES.filter((r) => r.at.test(`${method} ${path}`)).map((r) => r.any);
 /** The first feature that stands in the way, or null when the address may be used. */

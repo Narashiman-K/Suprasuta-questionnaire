@@ -12,6 +12,6 @@ async function answer(url: string, init: RequestInit = {}): Promise<Response> {
   if (at === '/api/sounds' && how === 'GET') return json((await names('sounds')).sort((a, b) => a.localeCompare(b)));
   if (at === '/api/sounds') { const f = (init.body as FormData).get('file') as File, name = f.name.replace(/[\\/]/g, ' ').slice(0, 120); if (!KINDS.test(name)) return no('Please choose a sound file, for example MP3, M4A or WAV.'); if (f.size > MAX) return no('Please choose a sound below 200 MB.'); await put('sounds', name, f); return json({ name }); }
   if (at.startsWith('/api/sounds/')) { const name = at.slice(12); if (how === 'DELETE') { await drop('sounds', name); return json({ ok: true }); } const b = await get('sounds', name); return b ? new Response(b) : no('That sound is no longer here.', 404); }
-  return no('This belongs to the app, not to the extension.', 404);
+  return no('The extension does not have this.', 404);
 }
 takeRoad(answer);

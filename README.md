@@ -34,7 +34,7 @@ They are never combined. The rules are in `docs/MASTERY.md`.
 - **Settings, Where your books are kept** changes the folder and can move your books.
 
 ## The browser extension
-Suprasuta Focus and Learn puts a focus timer, calm breaks, today's tasks, revision and "save this page" behind one button in Edge, Chrome or Brave. Open `edge://extensions` (or `chrome://extensions`), switch on Developer mode, press Load unpacked and choose `release/Browser extension`. To connect it: Settings, Browser extension, Show a code, and type the code in the extension under Connect. For the website, press Connect the website there instead.
+Suprasuta Lite is a separate, free extension for Edge, Chrome and Brave: gaze breaks, calm exercises, a focus timer, a to-do list, habits and puzzles. It needs no app, no website and no account, and it is not connected to this app. Open `edge://extensions` (or `chrome://extensions`), switch on Developer mode, press Load unpacked and choose `release/Browser extension`.
 
 ## Your data
 **`QnA-Built-by-apps/`** has one folder per book or pasted topic: the original file, `Questions and answers.md`, `My answers.md`, and two files (`qna.json`, `progress.json`) that let the app bring the book back without AI.

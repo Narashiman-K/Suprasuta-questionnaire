@@ -7,7 +7,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Router } from '../server/ai/router.ts';
 import { buildApp } from '../server/app.ts';
-import { EXTENSIONS } from '../shared/companion.ts';
 import { Db, SCHEMA } from '../server/db.ts';
 import { desktop } from '../server/desktop.ts';
 import { Jobs } from '../server/jobs.ts';
@@ -35,10 +34,7 @@ test('Windows app: only its own window is served, and a sign-in returning from t
     const r = await call(`${back}?code=x&state=${state}`); assert.equal(r.statusCode, 200); assert.match(r.body, /close this page/); assert.deepEqual(w.got.filter((m) => m.type === 'signin').map((m) => m.data), [`${back}?code=x&state=${state}`]); w.got.length = 0;
     assert.equal((await call(`/api/session?code=x&state=${state}`)).statusCode, 403);
   }
-  await call('/api/profiles', own, 'POST', { name: 'Asha', password: 'long enough' }).then(async (r) => { const cookie = String(r.headers['set-cookie']).split(';')[0]; assert.equal((await call('/api/place/browse', { ...own, cookie }, 'POST', {})).json().path, '/chosen');
-    // The browser extension is the one guest: with its code and its pass, and only at its few addresses.
-    const from = { 'x-suprasuta': '1', origin: `chrome-extension://${EXTENSIONS[0]}` }; assert.equal((await call('/api/companion/code', from, 'POST', {})).statusCode, 403); const { code } = (await call('/api/companion/code', { ...own, cookie }, 'POST', {})).json(), pass = (await call('/api/companion/pair', from, 'POST', { code })).json().token, guest = { ...from, authorization: `Bearer ${pass}` };
-    assert.equal((await call('/api/companion', guest)).json().name, 'Asha'); for (const u of ['/', '/api/session', '/api/settings', '/api/ai', '/api/companion/links']) assert.equal((await call(u, guest)).statusCode, 403, u); assert.equal((await call('/api/companion', from)).statusCode, 403, 'without the pass it is a stranger'); });
+  await call('/api/profiles', own, 'POST', { name: 'Asha', password: 'long enough' }).then(async (r) => { const cookie = String(r.headers['set-cookie']).split(';')[0]; assert.equal((await call('/api/place/browse', { ...own, cookie }, 'POST', {})).json().path, '/chosen'); });
   await app.close(); db.close();
 });
 test('learning opened by a newer version is left alone, with a clear reason', () => {

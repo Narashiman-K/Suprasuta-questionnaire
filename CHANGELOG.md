@@ -2,16 +2,10 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
-## 20270101.8.0
-- A browser extension for Edge, Chrome and Brave: Suprasuta Focus and Learn. It began as Gaze Break (7.0) and now has four parts behind one button.
-- Rest: the gaze break with the guide's voice, your sound and your affirmations, a three-minute pause, a body scan, 5-4-3-2-1, and 16 quick puzzles that grow with you. Reminders of a break, and of looking far away for 20 seconds, only at hours you choose and never during the focus timer.
-- Focus: a timer of 10, 15, 25 or 45 minutes, with the minutes left on the button. The sites you list stay closed meanwhile. After ten slow seconds one can be opened for five minutes. The browser asks once for each site.
-- Learn: save a page, or the selected part of it, to your library, without menus and adverts. You choose whether questions are made on this computer, without AI, or with your AI services. The number of ideas that are due stands on the button, and five of them can be revised at once, with the same questions and the same marking as in the app.
-- Today: today's tasks and habits, ticked and added from the toolbar.
-- The extension connects to the Windows app with a six-digit code (Settings, Browser extension), or to the website while it is open in a tab. It reaches a few addresses of the app only: never keys, settings, files or other people, and it cannot delete anything. It can be disconnected from both sides.
-- When the app is closed, everything waits in the browser and arrives later, once.
-- The website can still send your affirmations to the extension, already spoken in your chosen voice.
-- The length of a gaze is remembered.
+## 20270101.9.0
+- Suprasuta Lite, a small and free browser extension for Edge, Chrome and Brave. It works entirely by itself: no app, no website, no account and no internet.
+- In it: the gaze break with the guide's voice, sounds and affirmations; a short pause, a body scan and 5-4-3-2-1; reminders, also of looking far away for 20 seconds; a focus timer that closes the sites you list; a to-do list; habits; and all 132 puzzles.
+- Versions 7.0 and 8.0 of the extension could be connected to the apps. That connection is gone again, from the extension and from both apps. Apart from the gaze length being remembered, the Windows and web apps are as they were in 6.1.
 
 ## 20261231.6.1
 - What I want to see: in Settings, every person has a tick for each of 24 parts, the same parts as in admin control. A tick works at once, stays after a restart, and concerns only this person. Library, Revise, Gaps and the AI page now have a tick of their own. The six purposes were added together before, so three of them showed nearly everything; they are now ready-made starting points.

@@ -1,5 +1,4 @@
 // The focus timer, and the sites that stay closed while it runs.
-import { SITE } from '../../shared/companion.ts';
 import { keep, kept, type Kept } from './keep.ts';
 export const TIMES = [10, 15, 25, 45], PASS = 5;
 export const begin = (minutes: number) => { const start = Date.now(); return keep({ focus: { start, end: start + minutes * 60_000, minutes }, pass: null }); };
@@ -10,9 +9,8 @@ export const left = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)
 /** Finished timers of today, in minutes. */
 export const today = (d: Kept['done'], now = new Date()) => d.filter((x) => new Date(x.at).toDateString() === now.toDateString());
 
-const OWN = [new URL(SITE).hostname, 'suprasuta.in'];
-/** "https://www.YouTube.com/feed" becomes "youtube.com". Null when it is not a website, or is our own. */
-export function siteOf(s: string): string | null { try { const h = new URL(/^\w+:\/\//.test(s.trim()) ? s.trim() : 'https://' + s.trim()).hostname.toLowerCase().replace(/^www\./, ''); return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(h) && !OWN.includes(h) ? h : null; } catch { return null; } }
+/** "https://www.YouTube.com/feed" becomes "youtube.com". Null when it is not a website. */
+export function siteOf(s: string): string | null { try { const h = new URL(/^\w+:\/\//.test(s.trim()) ? s.trim() : 'https://' + s.trim()).hostname.toLowerCase().replace(/^www\./, ''); return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(h) ? h : null; } catch { return null; } }
 export const pattern = (site: string) => `*://*.${site}/*`;
 export const closed = (k: Pick<Kept, 'focus' | 'block' | 'pass'>, now = Date.now()) => (running(k, now) && k.block.on ? k.block.sites.filter((s) => !(k.pass && k.pass.site === s && k.pass.until > now)) : []);
 const page = (site: string) => `/blocked.html?site=${encodeURIComponent(site)}`;
