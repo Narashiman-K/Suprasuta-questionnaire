@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 1 January 2027. Version 20270101.9.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
+Last updated: 1 January 2027. Version 20270101.10.0 (yyyymmdd.main.minor), The web version is at https://questionnaire.suprasuta.in
 
 ## Done
 | Area | What works |
@@ -24,6 +24,7 @@ Last updated: 1 January 2027. Version 20270101.9.0 (yyyymmdd.main.minor), The we
 | Memory | FSRS revision queue, adjustable dates, knowledge gaps, coverage map |
 | AI | 18 providers, several keys each, encrypted, failover, daily limit, paid use off by default; Ollama and a built-in engine need no key |
 
+- Suprasuta Gaze for LG TVs, a separate app for the Magic Remote, with a phone page for own sentences (10.0). Not yet tried on a real TV: smoothness, the screen saver, the keyboard's microphone and the sound
 - Suprasuta Lite, a separate free browser extension that needs no app: gaze break, calm exercises, focus timer that closes sites, to-do list, habits, 132 puzzles (9.0)
 - Mock exams from pasted official objectives: ideas and gaps for each objective, a timed exam, a result with next steps, and readiness over weeks (6.0)
 - First start with six purposes and a lesson of our own; no part of the app stands in the way of selling it (5.0)

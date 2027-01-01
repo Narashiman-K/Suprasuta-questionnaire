@@ -1,0 +1,20 @@
+SUPRASUTA GAZE ON YOUR LG TV
+
+One time only, on the TV
+1. Make a free LG developer account at webostv.developer.lge.com (on your computer).
+2. On the TV open the LG app store (Apps), search for "Developer Mode" and install it.
+3. Open it and sign in with that account.
+4. Switch "Dev Mode Status" ON. The TV restarts.
+5. Open Developer Mode again and switch "Key Server" ON. Leave this screen open.
+
+On your computer
+6. Double-click "Install on my TV.bat" and type the IP address and the passphrase from the TV.
+   Suprasuta Gaze opens on the TV and stays in its list of apps.
+
+Good to know
+- LG limits Developer Mode in time. Open the Developer Mode app now and then and press EXTEND.
+  If the time runs out, LG removes the app, and what you added to it is gone too.
+- An app from the LG store has no such limit. That needs LG's review.
+- In the app, move with the pointer or the arrows. OK chooses, Back goes back or stops the gaze.
+- To add a sentence with your voice: Affirmations, Add with the remote, OK on the field, then the
+  microphone button on the Magic Remote.

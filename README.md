@@ -33,6 +33,9 @@ They are never combined. The rules are in `docs/MASTERY.md`.
 - **Focus** has a four-week attention programme, short exercises, a plan for your distractions, and timed sessions with one question at a time.
 - **Settings, Where your books are kept** changes the folder and can move your books.
 
+## Suprasuta Gaze for LG TVs
+A separate app in `tv/`. `npm run build:tv` makes `dist-tv`, `npm run pack:tv` makes the folder `release/LG TV` with the package, an installer for Windows and a short guide (`HOW TO.txt`).
+
 ## The browser extension
 Suprasuta Lite is a separate, free extension for Edge, Chrome and Brave: gaze breaks, calm exercises, a focus timer, a to-do list, habits and puzzles. It needs no app, no website and no account, and it is not connected to this app. Open `edge://extensions` (or `chrome://extensions`), switch on Developer mode, press Load unpacked and choose `release/Browser extension`.
 

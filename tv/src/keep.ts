@@ -1,0 +1,11 @@
+// What the TV remembers. Choices and sentences in the small store, spoken sentences in the larger one. Nothing leaves the TV.
+export type Own = { id: string; text: string; on: boolean; spoken?: boolean };
+export type State = { min: number; times: number; picture: string; notes: boolean; guide: boolean; voice: string; low: number; gap: number; ready: string[]; own: Own[]; agreed: boolean };
+export const TIMES = [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60], ROUNDS: [number, string][] = [[1, 'Once'], [2, '2 times'], [3, '3 times'], [5, '5 times'], [0, 'Until I stop']], MAX_OWN = 40;
+const START: State = { min: 3, times: 1, picture: 'pattern', notes: true, guide: true, voice: 'af_heart', low: 0.5, gap: 20, ready: ['I am calm, and my mind is clear.', 'I give one thing my full attention.', 'I learn a little more every day.'], own: [], agreed: false };
+function load(): State { let s: any = {}; try { s = JSON.parse(localStorage.getItem('gaze') || '{}') || {}; } catch (e) { /* begin afresh */ } const x: any = Object.assign({}, START, s); if (TIMES.indexOf(x.min) < 0) x.min = START.min; if (!ROUNDS.some((r) => r[0] === x.times)) x.times = 1; if (!Array.isArray(x.ready)) x.ready = START.ready; if (!Array.isArray(x.own)) x.own = []; return x; }
+export const state = load(); export function save() { try { localStorage.setItem('gaze', JSON.stringify(state)); return true; } catch (e) { return false; } }
+const db = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('gaze', 1); r.onupgradeneeded = () => r.result.createObjectStore('spoken'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+function run<T>(mode: 'readonly' | 'readwrite', f: (s: IDBObjectStore) => IDBRequest): Promise<T> { return db().then((d) => new Promise<T>((ok, no) => { const t = d.transaction('spoken', mode), r = f(t.objectStore('spoken')); t.oncomplete = () => { d.close(); ok(r.result); }; t.onerror = t.onabort = () => { d.close(); no(t.error); }; })); }
+export type Spoken = { rate: number; sound: Uint8Array };
+export const putSpoken = (id: string, s: Spoken) => run<void>('readwrite', (x) => x.put(s, id)), getSpoken = (id: string) => run<Spoken | undefined>('readonly', (x) => x.get(id)), dropSpoken = (id: string) => run<void>('readwrite', (x) => x.delete(id));

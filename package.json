@@ -1,6 +1,6 @@
 {
   "name": "suprasuta-questionnaire",
-  "version": "20270101.9.0",
+  "version": "20270101.10.0",
   "private": true,
   "type": "module",
   "description": "Turns books and documents into evidence of understanding and retention.",
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server/main.ts",
     "build": "vite build",
-    "build:web": "vite build --config vite.web.ts",
+    "build:web": "vite build --config vite.web.ts && node scripts/build-tv.mjs --web",
     "build:api": "node scripts/build-api.mjs",
     "web": "node scripts/serve-web.mjs",
     "dev": "vite",
@@ -27,6 +27,9 @@
     "test:e2e:parts": "node tests/e2e/parts.ts",
     "build:extension": "vite build -c vite.extension.ts",
     "test:e2e:extension": "node tests/e2e/extension.ts",
+    "build:tv": "node scripts/build-tv.mjs",
+    "pack:tv": "node scripts/build-tv.mjs && node scripts/pack-tv.mjs",
+    "test:e2e:tv": "node tests/e2e/tv.ts",
     "pack:extension": "npm run build:extension && node scripts/pack-extension.mjs"
   },
   "dependencies": {
@@ -48,6 +51,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vercel/functions": "^4.0.10",
     "@vitejs/plugin-react": "^6.4.0",
     "axe-core": "^4.14.1",
     "buffer": "^6.0.3",
@@ -57,6 +61,7 @@
     "onnxruntime-web": "^1.31.0-dev.20260914-8d85527a0",
     "path-browserify": "^1.0.1",
     "playwright": "^1.66.1",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",

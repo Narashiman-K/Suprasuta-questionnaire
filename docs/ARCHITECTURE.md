@@ -108,6 +108,14 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 ## Deleting a folder that is in use
 `Library.remove` tries at once, then after 1, 2, 4 ... seconds, and again after the next start (`still-to-remove.json` in the folder of this computer). It never touches a folder that a book uses or that got new files since.
 
+## Suprasuta Gaze for LG TVs
+- `tv/` stands alone. It shares the pictures (`web/src/scenes.ts`) at build time only. Plain TypeScript without React, built for Chrome 53 (webOS 4, 2018): no grid, no gap, no newer calls. `tests/tv.test.ts` refuses them.
+- The Suprasuta pattern is drawn once per ring and then turned by CSS, so the TV's graphics chip does the work (`tv/src/rings.ts`). Other pictures draw fewer points on a slow TV.
+- LG rules: a TV app cannot be a server, the microphone of the remote gives text only, and the screen saver stays away only while a video fills the screen. Hence the relay, the recorded voices and `still.mp4`. Back is key 461.
+- A packaged app is a local file and may not read its own files as data, so the recordings are scripts (`scripts/record-tv.ts`), in Ogg Opus.
+- Phone to TV: `web/tv.html` and `online/tv.ts`. The TV makes a code of 12 signs (about 59 bits). Room name and key come from it by PBKDF2; parcels are sealed with XChaCha20-Poly1305, with direction and number sealed in. The relay keeps them in Vercel's Runtime Cache for ten minutes at most and deletes each after one reading.
+- Tests: `tests/e2e/tv.ts` (TV and phone together), `tests/e2e/tv-old.ts <old chrome>` (engines 68, 79 and 87 passed).
+
 ## The browser extension
 - `extension/` is a separate product that stands alone. It shares code with the app at build time only (the gaze in `web/src/settle.tsx`, the puzzles in `web/src/train.tsx`), never data. `extension/src/road.ts` answers the few requests that the app's server would answer, from `chrome.storage.local` and IndexedDB. Tasks and habits are in `extension/src/day.ts`.
 - `npm run build:extension` makes `dist-extension`; `npm run pack:extension` also makes the folder to load by hand and the zip for the stores. The code is not minified, because the stores want to read it.

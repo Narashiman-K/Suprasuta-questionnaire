@@ -1,0 +1,13 @@
+// Records the TV app's sentences once, as Ogg Opus, into tv/assets/voice-<name>.js. A packaged TV app may not read its own files as data, so they travel as text in a script.   node scripts/record-tv.ts <folder of the full model>
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { env } from '@huggingface/transformers';
+import { files } from '../server/kokoro-files.ts';
+import { kokoro } from '../server/kokoro.ts';
+import { sayAll, wav } from '../server/kokoro-say.ts';
+import { GUIDE, LINES, VOICES } from '../tv/src/bank.ts';
+const dir = path.resolve(process.argv[2]), out = path.join(import.meta.dirname, '..', 'tv', 'assets'), all = [...Object.values(GUIDE), ...LINES]; env.allowRemoteModels = false; env.localModelPath = path.dirname(dir);
+const tts = await kokoro(path.basename(dir), { dtype: 'fp32', device: 'cpu' }, files);
+for (const [v] of VOICES) { const made: Record<string, string> = {}; for (const t of all) { const w = `/tmp/tv-${process.pid}.wav`, o = w.replace('.wav', '.ogg'); writeFileSync(w, wav(await sayAll(tts, t, v))); const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', w, '-af', 'loudnorm=I=-20:TP=-2:LRA=7', '-ar', '48000', '-ac', '1', '-c:a', 'libopus', '-b:a', '36k', '-map_metadata', '-1', o]); if (r.status) throw new Error(String(r.stderr)); made[t] = readFileSync(o).toString('base64'); }
+  const f = path.join(out, `voice-${v}.js`); writeFileSync(f, `(window.VOICE=window.VOICE||{})[${JSON.stringify(v)}]=${JSON.stringify(made)};\n`); console.log(f, Object.keys(made).length, Math.round(readFileSync(f).length / 1024) + ' KB'); }

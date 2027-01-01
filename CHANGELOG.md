@@ -2,6 +2,13 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270101.10.0
+- Suprasuta Gaze for LG TVs, a separate small app: one picture over the whole screen, 1 to 60 minutes (1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60), once, several times or until you stop. Made for the Magic Remote, with the pointer or the arrows.
+- All 13 pictures, the seven soft notes, a spoken guide, and 36 ready affirmations in three voices, recorded inside the app.
+- Own sentences: spoken into the Magic Remote, which writes them down, or sent from a phone. On the phone they can be recorded in your own voice or spoken by Heart. They travel locked through the website, which forgets them within ten minutes.
+- A silent film behind the picture keeps LG's screen saver away. The picture wanders by a few points, too slowly to see, to protect OLED screens.
+- The website has two new pages, `/tv.html` for the phone and `/gaze-tv/index.html`, the same app for the TV's own browser. The learning app itself is unchanged.
+
 ## 20270101.9.0
 - Suprasuta Lite, a small and free browser extension for Edge, Chrome and Brave. It works entirely by itself: no app, no website, no account and no internet.
 - In it: the gaze break with the guide's voice, sounds and affirmations; a short pause, a body scan and 5-4-3-2-1; reminders, also of looking far away for 20 seconds; a focus timer that closes the sites you list; a to-do list; habits; and all 132 puzzles.

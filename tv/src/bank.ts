@@ -1,0 +1,13 @@
+// The affirmations and guidance that come with the TV app, spoken beforehand (scripts/record-tv.ts). A TV has no studio voice of its own.
+export const GROUPS: [string, string[]][] = [
+  ['Calm', ['I am calm, and my mind is clear.', 'I breathe slowly, and my body softens.', 'I let go of what I cannot control.', 'This moment is enough.', 'My shoulders are loose, and my jaw is soft.', 'I am safe here, and I can rest.']],
+  ['Focus', ['I give one thing my full attention.', 'I begin, and then I continue.', 'When my mind wanders, I bring it back gently.', 'I finish what matters first.', 'I choose where my attention goes.', 'I work steadily, one step at a time.']],
+  ['Confidence', ['I trust myself to handle what comes.', 'I speak clearly, and I take my time.', 'I have done hard things before.', 'My effort counts, even when nobody sees it.', 'I can be nervous and still do it well.', 'I stand by my decisions.']],
+  ['Learning', ['I learn a little more every day.', 'I understand first, and then I remember.', 'Every mistake shows me the next step.', 'I recall what I have learned, calmly and clearly.', 'I am curious, and I ask good questions.', 'What is hard today becomes easy with practice.']],
+  ['Kindness', ['I speak to myself as I would to a friend.', 'I am grateful for the people around me.', 'I listen with patience.', 'I forgive myself, and I begin again.', 'I have time for the people I love.', 'I bring warmth into this home.']],
+  ['Sleep', ['The day is done, and I can put it down.', 'My body knows how to rest.', 'Each breath out takes me deeper into rest.', 'Tomorrow can wait until tomorrow.', 'I am warm, heavy and still.', 'I let sleep come in its own time.']],
+];
+export const LINES: string[] = ([] as string[]).concat(...GROUPS.map((g) => g[1]));
+export const GUIDE = { sit: 'Sit comfortably and rest your hands. Let your eyes settle on the centre. Blink whenever you like.', breathe: 'Breathe in as the pattern grows, and out as it shrinks.', blur: 'Let the outer rings blur. You do not need to follow them.', pass: 'If a thought comes, let it pass at the edge, and return to the centre.', count: 'Five. Your shoulders are loosening. Four. Your breath is slower. Three. The room is quieter. Two. Nothing needs you now. One. Rest here.', stay: 'Stay with the centre a little longer. There is nothing to get right.', back: 'Now come back. One. Feel your feet. Two. Move your fingers. Three. Take a deeper breath. Four. Look around the room. Five. Fully awake, and ready.', hello: 'I will guide you gently, like this.' };
+export type GuideId = keyof typeof GUIDE;
+export const VOICES: [string, string][] = [['af_heart', 'Heart, warm'], ['am_michael', 'Michael, deep'], ['af_nicole', 'Nicole, nearly a whisper']];
