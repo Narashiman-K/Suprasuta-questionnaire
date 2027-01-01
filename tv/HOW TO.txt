@@ -1,4 +1,4 @@
-SUPRASUTA GAZE ON YOUR LG TV
+TRATAKA YOGA ON YOUR LG TV
 
 One time only, on the TV
 1. Make a free LG developer account at webostv.developer.lge.com (on your computer).
@@ -9,11 +9,11 @@ One time only, on the TV
 
 On your computer
 6. Double-click "Install on my TV.bat" and type the IP address and the passphrase from the TV.
-   Suprasuta Gaze opens on the TV and stays in its list of apps.
+   Trataka Yoga opens on the TV and stays in its list of apps.
 
 Good to know
-- Volume: press any key or move the pointer during a gaze. Music, affirmations and guide each have
-  their own volume and Mute. The panel leaves by itself. On the menus press Volume, top right.
+- Volume: press any key or move the pointer during a gaze. Music, whisper and hidden sentences each
+  have their own volume and Mute. The panel leaves by itself. On the menus press Volume, top right.
 - To add another sound of your own: put the file into tv-private\sounds in the project folder and
   ask Claude to pack the TV app again.
 - LG limits Developer Mode in time. Open the Developer Mode app now and then and press EXTEND.
@@ -22,3 +22,9 @@ Good to know
 - In the app, move with the pointer or the arrows. OK chooses, Back goes back or stops the gaze.
 - To add a sentence with your voice: Affirmations, Add with the remote, OK on the field, then the
   microphone button on the Magic Remote.
+- To change a sentence: Affirmations, My own, Edit. A changed sentence has no recording any more.
+  It appears as quiet words. Change tv-private\affirmations.txt on the computer and ask Claude to
+  record it and pack the app again, or give it a voice with your phone.
+- Left on the remote leads out of a long list.
+- Affirmations, How they reach you: Whisper, Hidden in the music, Faint in the picture.
+  For the hidden ones only, switch Whisper off.

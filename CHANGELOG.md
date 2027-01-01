@@ -2,6 +2,14 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270102.11.1
+- The TV app is now called Trataka Yoga (before: Suprasuta Gaze).
+- The TV package has two films (Sri Yantra and Shri Ram) instead of thirteen, in the same 4K quality, and is about a tenth of the size. Nicole is the first voice, on the phone page too. Others can be chosen when packing. Own music is packed at 320 kbit/s.
+- No spoken guide any more, and one voice, Nicole.
+- A person's own list of affirmations comes with the package (`tv-private`, never in Git or on the website), recorded in Nicole's voice. On the TV each sentence can be changed, switched off, heard or removed; all can be ticked at once. A new group for children of 8 and above, 24 sentences. All ready sentences say what is, not what could be.
+- Three ways for the sentences to come, each on its own: a whisper, hidden in the music, faint in the picture for an instant. The music itself opens the hidden voice, so it always stays below it; it has its own volume and Mute. The screen says that tests found no effect of hidden sentences beyond what people expected.
+- A long list: the next gaze goes on where the last ended, and Left on the remote leaves the list.
+
 ## 20270102.11.0
 - Suprasuta Gaze for LG TVs: every picture plays as a film in true 4K with 10-bit colour, 30 or 60 seconds long, round and round without a seam. TV apps themselves are drawn in Full HD only; a film uses every point of the screen. A TV that cannot play them draws the picture as before.
 - The small pictures in the picture list move too.

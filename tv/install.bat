@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Suprasuta Gaze for LG TV
+title Trataka Yoga for LG TV
 echo.
-echo  Suprasuta Gaze: install on an LG TV
+echo  Trataka Yoga: install on an LG TV
 echo  -----------------------------------
 echo  Before you go on, on the TV:
 echo    1. The app "Developer Mode" is installed and you are signed in.
@@ -30,24 +30,15 @@ call %RUN% ares-novacom --device suprasuta-tv --getkey
 if errorlevel 1 goto bad
 echo.
 rem LG's tool gives no error number when it fails, so its answer is read instead.
-set "SAID=%TEMP%\suprasuta-gaze-install.txt"
-echo  Installing the complete app with all pictures in 4K. It is large: this can take 5 to 10 minutes.
-call %RUN% ares-install --device suprasuta-tv "suprasuta-gaze-complete.ipk" > "%SAID%" 2>&1
-type "%SAID%"
-findstr /i "Success" "%SAID%" >nul
-if not errorlevel 1 goto good
-findstr /i /c:"timed out" /c:"refused" /c:"ssh" /c:"EHOSTUNREACH" "%SAID%" >nul
-if not errorlevel 1 goto bad
-echo.
-echo  The TV did not take the complete app, perhaps for lack of room. Trying the small one.
-call %RUN% ares-install --device suprasuta-tv "suprasuta-gaze-small.ipk" > "%SAID%" 2>&1
+set "SAID=%TEMP%\trataka-yoga-install.txt"
+echo  Installing. This can take a minute or two.
+call %RUN% ares-install --device suprasuta-tv "trataka-yoga.ipk" > "%SAID%" 2>&1
 type "%SAID%"
 findstr /i "Success" "%SAID%" >nul
 if errorlevel 1 goto bad
-:good
 call %RUN% ares-launch --device suprasuta-tv @ID@
 echo.
-echo  Done. Suprasuta Gaze should be opening on your TV now.
+echo  Done. Trataka Yoga should be opening on your TV now.
 pause
 exit /b 0
 :bad

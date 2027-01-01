@@ -108,11 +108,13 @@ Add a new entry to `MIGRATIONS` in `server/db.ts`; it runs once at the next star
 ## Deleting a folder that is in use
 `Library.remove` tries at once, then after 1, 2, 4 ... seconds, and again after the next start (`still-to-remove.json` in the folder of this computer). It never touches a folder that a book uses or that got new files since.
 
-## Suprasuta Gaze for LG TVs
+## Trataka Yoga for LG TVs
 - `tv/` stands alone. It shares the pictures (`web/src/scenes.ts`) at build time only. Plain TypeScript without React, built for Chrome 53 (webOS 4, 2018): no grid, no gap, no newer calls. `tests/tv.test.ts` refuses them.
 - The Suprasuta pattern is drawn once per ring and then turned by CSS, so the TV's graphics chip does the work (`tv/src/rings.ts`). Other pictures draw fewer points on a slow TV.
 - Films: `tv/src/loops.ts` gives every picture speeds that return to the start; `tests/e2e/tv-loops.ts` proves it. `node scripts/film-tv.ts all` renders them on the graphics chip (Electron, ffmpeg, x265 10 bit, 3840 x 2160, 30 per second) into `tv-films/` (not in Git). `tv/src/film.ts` feeds them to the video chip with MediaSource, two seconds at a time. At the end the same picture, drawn live from the same moment, takes over, because a film cannot shrink.
-- `npm run pack:tv` makes two packages, complete and small (three films). Files travel as scripts read with the character set x-user-defined, byte for byte.
+- Affirmations: `tv/src/bank.ts` has the ready ones, recorded by `scripts/record-tv.ts` into `tv/assets/voice-af_nicole.js`; with `--mine` it records `tv-private/affirmations.txt` into `tv-private/voice-mine.js`. Only new sentences are recorded. `build-tv.mjs` puts the own list into the package for this computer only, and refuses a sentence without a recording. On the TV `keep.ts` copies it once into "My own", where it can be changed.
+- Hidden sentences: `hide()` in `tv/src/sound.ts` lets the loudness of the music open the hidden voice, so it stays a set distance below it. `tests/e2e/tv-hidden.ts` measures that on the sound itself. `tests/e2e/tv-mine.ts` walks through a package with an own list.
+- `npm run pack:tv` makes one package with two films; `-- --pictures=a,b,c` or `--pictures=all` chooses others. Files travel as scripts read with the character set x-user-defined, byte for byte.
 - LG rules: a TV app cannot be a server, the microphone of the remote gives text only, and the screen saver stays away only while a video fills the screen. Hence the relay, the recorded voices and `still.mp4`. Back is key 461.
 - A packaged app is a local file and may not read its own files as data, so the recordings are scripts (`scripts/record-tv.ts`), in Ogg Opus.
 - Phone to TV: `web/tv.html` and `online/tv.ts`. The TV makes a code of 12 signs (about 59 bits). Room name and key come from it by PBKDF2; parcels are sealed with XChaCha20-Poly1305, with direction and number sealed in. The relay keeps them in Vercel's Runtime Cache for ten minutes at most and deletes each after one reading.

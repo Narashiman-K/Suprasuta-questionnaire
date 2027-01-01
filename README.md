@@ -33,7 +33,7 @@ They are never combined. The rules are in `docs/MASTERY.md`.
 - **Focus** has a four-week attention programme, short exercises, a plan for your distractions, and timed sessions with one question at a time.
 - **Settings, Where your books are kept** changes the folder and can move your books.
 
-## Suprasuta Gaze for LG TVs
+## Trataka Yoga for LG TVs
 A separate app in `tv/`. `npm run build:tv` makes `dist-tv`, `npm run pack:tv` makes the folder `release/LG TV` with the package, an installer for Windows and a short guide (`HOW TO.txt`).
 
 ## The browser extension
