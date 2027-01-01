@@ -1,10 +1,16 @@
 // Everything one hears: seven soft notes, the guide, and the quiet voice in the background. The balance is the one of the app (web/src/speak.ts), set there by ear.
-const DEEPER = 0.93; export const loud = (v: number) => 0.012 + v * v * 0.5;
-let box: { a: AudioContext; near: GainNode; low: GainNode; far: BiquadFilterNode } | null = null;
+const DEEPER = 0.93; // Three hands on the mixer, 0 to 10 each: music, affirmations, guide. They work at once, also in the middle of a sentence.
+export type Hand = 'music' | 'words' | 'guide'; const LEVEL: { [k in Hand]: (v: number) => number } = { music: (v) => Math.pow(v / 10, 1.5) * 1.4, words: (v) => (v ? 0.012 + Math.pow(v / 10, 2) * 0.9 : 0), guide: (v) => Math.pow(v / 10, 1.5) * 1.45 }, now: { [k in Hand]: number } = { music: 0.5, words: 0.15, guide: 0.85 };
+let box: { a: AudioContext; near: GainNode; low: GainNode; far: BiquadFilterNode; music: GainNode; duck: GainNode } | null = null;
+const smooth = (g: AudioParam, v: number, s = 0.12) => { const t = sound().a.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, s); };
+export function level(h: Hand, v: number, mute: boolean) { now[h] = mute ? 0 : LEVEL[h](v); if (!box) return; smooth(h === 'music' ? box.music.gain : h === 'words' ? box.low.gain : box.near.gain, h === 'words' ? now.words * 0.7 : now[h]); }
+export const levelNow = (h: Hand) => now[h];
+/** The music steps back a little while the guide speaks. */
+export const duck = (on: boolean) => { if (box) smooth(box.duck.gain, on ? 0.55 : 1, 0.5); };
 export function sound() {
-  if (!box) { const A: typeof AudioContext = window.AudioContext || (window as any).webkitAudioContext, a = new A(), near = a.createGain(), low = a.createGain(), mild = a.createBiquadFilter(), echo = a.createGain(), room = a.createConvolver(), wet = a.createGain(), soft = a.createBiquadFilter(), n = Math.round(a.sampleRate * 1.8), ir = a.createBuffer(2, n, a.sampleRate);
+  if (!box) { const A: typeof AudioContext = window.AudioContext || (window as any).webkitAudioContext, a = new A(), near = a.createGain(), low = a.createGain(), mild = a.createBiquadFilter(), echo = a.createGain(), room = a.createConvolver(), wet = a.createGain(), soft = a.createBiquadFilter(), music = a.createGain(), duck = a.createGain(), n = Math.round(a.sampleRate * 1.8), ir = a.createBuffer(2, n, a.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); } room.buffer = ir; wet.gain.value = 0.55; soft.type = 'lowpass'; soft.frequency.value = 5200; near.connect(a.destination); soft.connect(a.destination); soft.connect(room); room.connect(wet); wet.connect(a.destination);
-    mild.type = 'highshelf'; mild.frequency.value = 2200; mild.gain.value = -7; echo.gain.value = 0.4; low.gain.value = 0.7; low.connect(mild); mild.connect(a.destination); mild.connect(echo); echo.connect(room); box = { a, near, low, far: soft }; }
+    mild.type = 'highshelf'; mild.frequency.value = 2200; mild.gain.value = -7; echo.gain.value = 0.4; low.gain.value = now.words * 0.7; near.gain.value = now.guide; music.gain.value = now.music; music.connect(duck); duck.connect(a.destination); low.connect(mild); mild.connect(a.destination); mild.connect(echo); echo.connect(room); box = { a, near, low, far: soft, music, duck }; }
   if (box.a.state === 'suspended') void box.a.resume(); return box;
 }
 export type Playing = { stop(s?: number): void; done: Promise<void> };
@@ -14,7 +20,12 @@ export function play(b: AudioBuffer, volume: number, soft = false): Playing {
 }
 /** One round of a note of the app's own sound (the same as `hums` in web/src/movie.ts). */
 function note(a: AudioContext, out: AudioNode, k: number) { const base = [132, 148.5, 165, 176, 198, 220, 247.5][k % 7], at = a.currentTime; for (const [m, l] of [[1, 0.5], [1.004, 0.4], [1.5, 0.16], [2, 0.12], [0.5, 0.45]]) { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = base * m; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(l * 0.3, at + 7); g.gain.linearRampToValueAtTime(0, at + 21); o.connect(g); g.connect(out); o.start(at); o.stop(at + 21.1); } }
-export function notes(vol: number) { const { a } = sound(), out = a.createGain(), soft = a.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 900; out.gain.setValueAtTime(0, a.currentTime); out.gain.linearRampToValueAtTime(vol * 0.5, a.currentTime + 3); soft.connect(out); out.connect(a.destination); let n = 0; const go = () => note(a, soft, n++); go(); const x = setInterval(go, 14000); return { stop(s: number) { clearInterval(x); const t = a.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, s / 4); setTimeout(() => out.disconnect(), s * 1000 + 500); } }; }
+export type Music = { stop(s: number): void };
+/** Fades in, and out at the end, whatever plays inside. */
+function bed(): { a: AudioContext; out: GainNode; stop(s: number, then: () => void): void } { const { a, music } = sound(), out = a.createGain(); out.gain.setValueAtTime(0, a.currentTime); out.gain.linearRampToValueAtTime(1, a.currentTime + 2.5); out.connect(music); return { a, out, stop(s, then) { const t = a.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, s / 4); setTimeout(() => { then(); out.disconnect(); }, s * 1000 + 500); } }; }
+export function notes(): Music { const { a, out, stop } = bed(), soft = a.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 900; soft.connect(out); let n = 0; const go = () => note(a, soft, n++); go(); const x = setInterval(go, 14000); return { stop(s) { clearInterval(x); stop(s, () => {}); } }; }
+/** A recording, round and round. */
+export function record(b: AudioBuffer): Music { const { a, out, stop } = bed(), s = a.createBufferSource(); s.buffer = b; s.loop = true; s.connect(out); s.start(); return { stop(t) { stop(t, () => { try { s.stop(); } catch (e) { /* over */ } }); } }; }
 export function bell(volume = 0.13) { const { a, far } = sound(), v = a.createGain(), t = a.currentTime; v.connect(far); v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(volume, t + 0.04); v.gain.exponentialRampToValueAtTime(0.0001, t + 5); for (const [f, l] of [[396, 1], [793, 0.35], [1189, 0.12]]) { const o = a.createOscillator(), k = a.createGain(); o.frequency.value = f; k.gain.value = l; o.connect(k); k.connect(v); o.start(t); o.stop(t + 5); } }
 /** The TV's own voice, where it has one. Most have none that an app may use. */
 export function ownVoice(): SpeechSynthesisVoice | null { const s = window.speechSynthesis; if (!s || !s.getVoices) return null; const v = s.getVoices().filter((x) => x.localService); return v.filter((x) => /^en/i.test(x.lang))[0] || v[0] || null; }

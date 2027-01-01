@@ -2,6 +2,13 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270102.11.0
+- Suprasuta Gaze for LG TVs: every picture plays as a film in true 4K with 10-bit colour, 30 or 60 seconds long, round and round without a seam. TV apps themselves are drawn in Full HD only; a film uses every point of the screen. A TV that cannot play them draws the picture as before.
+- The small pictures in the picture list move too.
+- Own recordings as music, kept in the package on this computer only (folder `tv-private/sounds`), never on the website or in Git.
+- Volume and mute for music, affirmations and guide, each by itself, on every screen. During a gaze the panel appears with any key or a move of the pointer and leaves by itself.
+- The screen saver stays away on the menus too. In the TV's browser the app asks for the whole screen.
+
 ## 20270101.10.0
 - Suprasuta Gaze for LG TVs, a separate small app: one picture over the whole screen, 1 to 60 minutes (1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60), once, several times or until you stop. Made for the Magic Remote, with the pointer or the arrows.
 - All 13 pictures, the seven soft notes, a spoken guide, and 36 ready affirmations in three voices, recorded inside the app.

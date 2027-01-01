@@ -12,6 +12,10 @@ On your computer
    Suprasuta Gaze opens on the TV and stays in its list of apps.
 
 Good to know
+- Volume: press any key or move the pointer during a gaze. Music, affirmations and guide each have
+  their own volume and Mute. The panel leaves by itself. On the menus press Volume, top right.
+- To add another sound of your own: put the file into tv-private\sounds in the project folder and
+  ask Claude to pack the TV app again.
 - LG limits Developer Mode in time. Open the Developer Mode app now and then and press EXTEND.
   If the time runs out, LG removes the app, and what you added to it is gone too.
 - An app from the LG store has no such limit. That needs LG's review.

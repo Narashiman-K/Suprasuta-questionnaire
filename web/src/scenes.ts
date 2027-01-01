@@ -1,6 +1,6 @@
 // Pictures for the gaze. Each one is a small program that works out every pixel for the screen it is on, so none has a size limit and none is a photograph.
 // All keep a still centre, move slowly and never flash.
-import { drawing, type DrawingId } from './drawings.ts';
+import { drawing, type DrawingId, type Spin } from './drawings.ts';
 export type SceneId = 'pattern' | DrawingId | 'orbit' | 'ember' | 'tunnel' | 'gate' | 'lotus' | 'galaxy' | 'glass' | 'aurora' | 'ripples';
 export const SCENES: [SceneId, string][] = [['pattern', 'Suprasuta pattern'], ['yantra', 'Sri Yantra'], ['mandala', 'Golden mandala'], ['ram', 'Shri Ram'], ['orbit', 'Turning orbits'], ['ember', 'Ember ring'], ['tunnel', 'Neon tunnel'], ['gate', 'Star gate'], ['lotus', 'Seven-colour lotus'], ['galaxy', 'Galaxy'], ['glass', 'Stained glass'], ['aurora', 'Aurora'], ['ripples', 'Moonlit water']];
 
@@ -65,12 +65,12 @@ const BODY: Record<Exclude<SceneId, 'pattern' | DrawingId>, string> = {
 
 export interface Painter { draw(t: number, breath: number): void; stop(): void }
 /** Null when this computer cannot draw them; the pattern is then used, which needs nothing special. */
-export function painter(cv: HTMLCanvasElement, id: SceneId, keep = false): Painter | null {
+export function painter(cv: HTMLCanvasElement, id: SceneId, keep = false, /** Only for films that must end where they began: changes the speeds. */ loop?: { edit: (program: string) => string; spin: Spin }): Painter | null {
   if (id === 'pattern') return null;
-  if (id === 'yantra' || id === 'mandala' || id === 'ram') return drawing(cv, id);
+  if (id === 'yantra' || id === 'mandala' || id === 'ram') return drawing(cv, id, loop?.spin);
   const g = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: keep }); if (!g) return null;
   const make = (kind: number, text: string) => { const s = g.createShader(kind)!; g.shaderSource(s, text); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) { console.error(`Picture ${id}:`, g.getShaderInfoLog(s)); return null; } return s; };
-  const v = make(g.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }'), f = make(g.FRAGMENT_SHADER, HEAD + BODY[id] + TAIL); if (!v || !f) return null;
+  const v = make(g.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }'), f = make(g.FRAGMENT_SHADER, HEAD + (loop ? loop.edit(BODY[id]) : BODY[id]) + TAIL); if (!v || !f) return null;
   const p = g.createProgram(); g.attachShader(p, v); g.attachShader(p, f); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null;
   g.useProgram(p); g.bindVertexArray(g.createVertexArray()); const [R, T, B] = ['R', 'T', 'B'].map((n) => g.getUniformLocation(p, n));
   return { draw(t, breath) { g.viewport(0, 0, cv.width, cv.height); g.uniform2f(R, cv.width, cv.height); g.uniform1f(T, t + 30); g.uniform1f(B, breath); g.drawArrays(g.TRIANGLES, 0, 3); }, stop() { g.getExtension('WEBGL_lose_context')?.loseContext(); } };

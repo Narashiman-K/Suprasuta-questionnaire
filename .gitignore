@@ -22,4 +22,8 @@ Test learning/
 dist-extension/
 dist-extension-test/
 dist-tv/
+dist-tv-small/
 release/
+tv-films/
+tv-private/
+dist-tv-test/
