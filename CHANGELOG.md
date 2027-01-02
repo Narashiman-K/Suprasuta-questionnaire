@@ -2,6 +2,9 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270102.11.2
+- The TV app declares LG's new access list (`requiredACG`), empty, because it calls none of the functions concerned. LG asks for it from webOS TV 27 (March 2027).
+
 ## 20270102.11.1
 - The TV app is now called Trataka Yoga (before: Suprasuta Gaze).
 - The TV package has two films (Sri Yantra and Shri Ram) instead of thirteen, in the same 4K quality, and is about a tenth of the size. Nicole is the first voice, on the phone page too. Others can be chosen when packing. Own music is packed at 320 kbit/s.
