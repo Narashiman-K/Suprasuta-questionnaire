@@ -2,6 +2,14 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270102.13.0
+- New sound for the TV app, "Seven chakras": the seven notes 396 to 963 Hz, each melting into the next, so the loudness stays even. Recordings that fade to silence and come back loud made TVs turn the volume up and down. Own recordings are now made louder or softer by one fixed step only.
+- The hidden voice lies much deeper: about 50 dB below the music at the middle setting instead of 39, and without its higher sounds. Before, it was to be heard in a quiet room, as if Mute for the whisper did not work. `tests/e2e/tv-heard.ts` records what leaves each channel and proves that Mute silences the whisper.
+- A package for LG's store (`npm run pack:tv -- --store`) with its own name for the TV (`in.suprasuta.app.trataka`), so it can stand beside the private one. It has no private recordings. It brings the same films in Full HD for TVs that cannot play 4K.
+- By LG's checklist: a plain colour behind the logo, a start picture that is not black, "Not now" on the first page, the Stop key ends a gaze.
+- Affirmations: "Tick all" for every group, and "Copy to My own", so that ready sentences can be changed too.
+- Privacy page for the TV app: `/trataka-privacy.html`.
+
 ## 20270102.12.0
 Found on his TV, a 75QNED85BXA, on the first day.
 - Opening and closing are films too, in 4K. Before, the TV had to draw the picture itself for these seconds while it also played the music and the voice, and everything stuttered. Nothing is drawn any more while a film is there.

@@ -1,5 +1,9 @@
 @echo off
 setlocal
+rem Everything temporary goes to drive D where there is a folder for it.
+if exist "D:\Temp\" set "TEMP=D:\Temp"
+if exist "D:\Temp\" set "TMP=D:\Temp"
+if exist "D:\Temp\" set "npm_config_cache=D:\Temp\npm"
 cd /d "%~dp0"
 title Trataka Yoga for LG TV
 echo.

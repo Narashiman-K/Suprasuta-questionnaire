@@ -8,5 +8,8 @@ export const GROUPS: [string, string[]][] = [
   ['Kindness', ['I speak to myself as I would to a friend.', 'I am grateful for the people around me.', 'I listen with patience.', 'I forgive myself, and I begin again.', 'I have time for the people I love.', 'I bring warmth into this home.']],
   ['Sleep', ['The day is done, and I put it down.', 'My body knows how to rest.', 'Each breath out takes me deeper into rest.', 'Tomorrow takes care of itself.', 'I am warm, heavy and still.', 'I let sleep come in its own time.']],
 ];
+declare const __EXTRA__: string[] | undefined;
+/** One more group, which only the package for LG's store has (scripts/build-tv.mjs). */
+export const EXTRA: string[] = typeof __EXTRA__ === 'undefined' ? [] : __EXTRA__; if (EXTRA.length) GROUPS.unshift(['Abundance', EXTRA]);
 export const LINES: string[] = ([] as string[]).concat(...GROUPS.map((g) => g[1]));
 export const VOICE = 'af_nicole';

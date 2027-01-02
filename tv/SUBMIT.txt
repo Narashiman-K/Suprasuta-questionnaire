@@ -1,0 +1,64 @@
+TRATAKA YOGA: HOW TO SUBMIT IT TO LG'S STORE
+
+BEFORE YOU SUBMIT: TEN MINUTES AT THE TV
+ 1. Double-click "Test the store version on my TV.bat". It installs this version beside your own app.
+ 2. Go through the points marked "TO BE TRIED ON THE TV" in "Self checklist.xlsx" (11 on the first sheet, 1 on the second).
+ 3. Tell Claude what worked and what did not. Claude then fills in the rest of the checklist.
+    Do not submit while a point is open: LG rejects the app if the checklist is not complete and true.
+
+SUBMIT
+ 1. Open seller.lgappstv.com and sign up as a seller. "Individual" is right as long as Suprasuta is not a registered company.
+    LG may ask for your address and, for paid apps only, tax and bank details. This app is free.
+ 2. Start a new app and choose webOS TV. The names of the fields may differ a little from this list.
+
+    App file (ipk)       trataka-yoga-store.ipk
+    App ID               in.suprasuta.app.trataka     (can never be changed later)
+    Version              @VERSION@
+    Resolution           1920 x 1080
+    Title                Trataka Yoga
+    Category             Life (or Lifestyle / Health)
+    Price                Free, no in-app purchase, no advertising
+    Language             English
+    Countries            All
+    Geo-block            No
+    Age                  General audience
+    webOS TV versions    5.0 and higher (TVs from 2020). Older ones have not been tested.
+    Store icon           icon-400 for the LG store.png
+    Tile colour          #151926
+    Screenshots          from the folder "screenshots 1280x720" (or "screenshots" if LG asks for 1920x1080):
+                         09 as the first, then 10, 11, 02, 04, 12
+    UX scenario          UX scenario.pptx
+    Self checklist       Self checklist.xlsx
+    Privacy policy       https://questionnaire.suprasuta.in/trataka-privacy.html
+    Support e-mail       support@suprasuta.in
+    Login for testers    Not needed, the app has no account
+
+SHORT TEXT
+A calm picture for your eyes, with your own affirmations
+
+DESCRIPTION
+Trataka is the old yoga practice of resting the eyes on one point. Trataka Yoga brings it to your TV.
+
+Choose a picture, a time and a sound, press Begin, and let your eyes rest on the still centre while everything around it turns slowly. The picture fills the whole screen and nothing else is shown.
+
+- Three moving pictures: Sri Yantra, Shri Ram and Ember Ring, in 4K where your TV supports it
+- 1 to 60 minutes, or until you stop
+- Two calm sounds made for this app, or silence
+- More than 110 spoken affirmations, among them a group for children from 8 years
+- Your own sentences: speak them into the remote, or send them from your phone, also in your own voice
+- Separate volume and mute for music and voice
+- No account, no advertising, no tracking. It works without internet.
+
+Trataka Yoga is a simple exercise in attention. It is not a medical treatment. Please do not use it if you have epilepsy or if patterns make you feel unwell.
+
+KEYWORDS
+trataka, yoga, meditation, gaze, focus, concentration, calm, affirmations, mandala, sri yantra, shri ram, chakra, relax, breathing
+
+NOTES FOR LG'S TESTERS
+No login is needed. The app works without internet; only "Add with my phone" uses it. The quickest complete test takes 75 seconds: choose 1 min, press Begin, and wait for the end.
+
+AFTERWARDS
+- LG tests the app and writes to you. If something has to be changed, send Claude the message.
+- Every later change of the app needs a new version number and a new test by LG.
+- When the app is in the store, install it from there on your TV. Only then switch Developer Mode off. Your own app disappears
+  at that moment, with the sentences you added to it. The app from the store stays.

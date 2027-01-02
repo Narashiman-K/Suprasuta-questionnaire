@@ -23,6 +23,7 @@ dist-extension/
 dist-extension-test/
 dist-tv/
 dist-tv-small/
+dist-tv-store/
 release/
 tv-films/
 tv-private/
