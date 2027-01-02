@@ -2,6 +2,15 @@
 
 Versions are `yyyymmdd.main.minor`: the release date, the main version, then the minor version.
 
+## 20270102.12.0
+Found on his TV, a 75QNED85BXA, on the first day.
+- Opening and closing are films too, in 4K. Before, the TV had to draw the picture itself for these seconds while it also played the music and the voice, and everything stuttered. Nothing is drawn any more while a film is there.
+- Several rounds run as one gaze without a break. The picture no longer closes and opens in between.
+- The whisper's room echo is a much lighter one, and the sound has a larger reserve, so the voice does not break up.
+- A film of up to 50 MB is read only once and then stays in memory.
+- Ember Ring is in the package too, at a data rate a TV takes easily.
+- The app icon is the Suprasuta logo.
+
 ## 20270102.11.2
 - The TV app declares LG's new access list (`requiredACG`), empty, because it calls none of the functions concerned. LG asks for it from webOS TV 27 (March 2027).
 

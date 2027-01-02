@@ -16,6 +16,8 @@ Good to know
   have their own volume and Mute. The panel leaves by itself. On the menus press Volume, top right.
 - To add another sound of your own: put the file into tv-private\sounds in the project folder and
   ask Claude to pack the TV app again.
+- Leave "Dev Mode Status" ON for good. If you switch it off, the TV removes the app at once.
+  "Key Server" may be switched off after the installation.
 - LG limits Developer Mode in time. Open the Developer Mode app now and then and press EXTEND.
   If the time runs out, LG removes the app, and what you added to it is gone too.
 - An app from the LG store has no such limit. That needs LG's review.

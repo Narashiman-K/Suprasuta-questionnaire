@@ -2,9 +2,9 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-const TOOL = '@webos-tools/cli@3.2.6', root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'release', 'LG TV'), q = (x) => `"${x}"`, FEW = process.argv.find((a) => a.startsWith('--pictures='))?.split('=')[1] ?? 'yantra,ram';
+const TOOL = '@webos-tools/cli@3.2.6', root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'release', 'LG TV'), q = (x) => `"${x}"`, FEW = process.argv.find((a) => a.startsWith('--pictures='))?.split('=')[1] ?? 'yantra,ram,ember';
 mkdirSync(out, { recursive: true }); for (const f of readdirSync(out)) if (f.endsWith('.ipk')) rmSync(path.join(out, f)); let id = '';
-// His choice: two films keep the app small. Others: npm run pack:tv -- --pictures=ram,mandala,pattern   All thirteen (about 600 MB): --pictures=all
+// His choice: three films keep the app small. Others: npm run pack:tv -- --pictures=ram,mandala,pattern   All thirteen (about 600 MB): --pictures=all
 {
   const few = FEW === 'all' ? '' : FEW;
   const dir = 'dist-tv', from = path.join(root, dir), b = spawnSync(process.execPath, [path.join(root, 'scripts/build-tv.mjs')], { stdio: 'inherit', env: { ...process.env, TV_OUT: dir, TV_SITE: 'https://questionnaire.suprasuta.in', ...(few ? { TV_FEW: few } : {}) } }); if (b.status) throw new Error('The app could not be built.'); id = JSON.parse(readFileSync(path.join(from, 'appinfo.json'), 'utf8')).id;
